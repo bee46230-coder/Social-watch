@@ -1,0 +1,18 @@
+{
+  "$schema": "../node_modules/wrangler/config-schema.json",
+  "name": "social-watch-api",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-17",
+  "workers_dev": true,
+  "vars": {
+    "APP_ORIGIN": "https://social-watch.bee46230.workers.dev"
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "social-watch-db",
+      "database_id": "70998662-4007-4ee2-86d6-24b9005c4e50",
+      "migrations_dir": "migrations"
+    }
+  ]
+}

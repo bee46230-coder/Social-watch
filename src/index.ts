@@ -1,55 +1,49 @@
-<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#080d16"><meta name="description" content="Consent-first social activity awareness and transparency.">
-<link rel="manifest" href="/manifest.webmanifest">
-<title>Social Watch — Clarity, with consent</title>
-<style>
-:root{color-scheme:dark;--bg:#080d16;--panel:#101a29;--panel2:#142238;--line:#23344b;--muted:#91a2b9;--text:#edf4ff;--cyan:#64d7e8;--blue:#7c9cff;--green:#64d6a2;--amber:#f1c477;--red:#f08d91;--radius:18px;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#18304c 0,transparent 40%),var(--bg);color:var(--text);min-height:100vh}button,input{font:inherit}button{cursor:pointer}.shell{display:grid;grid-template-columns:248px 1fr;min-height:100vh}.sidebar{border-right:1px solid var(--line);padding:26px 17px;background:#0a111d;display:flex;flex-direction:column;gap:28px}.brand{display:flex;gap:12px;align-items:center;padding:0 9px}.brandmark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,#6be0e9,#6d8cff);display:grid;place-items:center;color:#07111e;font-weight:900;font-size:20px}.brand strong{letter-spacing:.3px}.brand small{display:block;color:var(--muted);font-size:11px;margin-top:2px}.navlabel{color:#687d98;text-transform:uppercase;letter-spacing:1.4px;font-size:10px;font-weight:800;padding:0 12px;margin-bottom:-16px}.nav{display:grid;gap:6px}.nav button{border:0;background:transparent;color:#9fb0c6;text-align:left;padding:12px;border-radius:11px;display:flex;align-items:center;gap:12px}.nav button:hover,.nav button.active{background:#17263a;color:#f5f9ff}.nav button.active{box-shadow:inset 3px 0 var(--cyan)}.nav .ico{width:20px;text-align:center;font-size:16px}.sidefoot{margin-top:auto;border:1px solid var(--line);background:#0e1928;border-radius:14px;padding:14px}.sidefoot p{font-size:12px;color:var(--muted);line-height:1.5;margin:7px 0 12px}.main{min-width:0;padding:28px clamp(18px,4vw,52px) 60px;max-width:1500px;width:100%;margin:auto}.topbar{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:30px}.eyebrow{font-size:11px;color:var(--cyan);letter-spacing:1.5px;text-transform:uppercase;font-weight:800}.topbar h1{font-size:clamp(25px,3vw,34px);margin:7px 0 0;letter-spacing:-1px}.topactions{display:flex;align-items:center;gap:10px}.pill{border:1px solid #5d4a2a;background:#2a2114;color:#f3ca87;border-radius:99px;padding:7px 11px;font-size:11px;font-weight:700}.avatar{width:37px;height:37px;border-radius:50%;display:grid;place-items:center;background:#243b56;color:#b9eaf0;font-weight:800}.view{display:none}.view.active{display:block}.welcome{display:flex;justify-content:space-between;align-items:end;gap:20px;margin:0 0 22px}.welcome h2{font-size:20px;margin:0 0 5px}.welcome p{color:var(--muted);margin:0;font-size:13px}.btn{border:1px solid var(--line);background:#17263a;color:var(--text);padding:10px 14px;border-radius:11px;font-weight:700;font-size:12px}.btn.primary{background:linear-gradient(110deg,#65d7e6,#8aa2ff);color:#07111e;border:0}.btn:disabled{opacity:.48;cursor:not-allowed}.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:15px}.card{background:linear-gradient(145deg,rgba(19,32,50,.96),rgba(13,23,37,.96));border:1px solid var(--line);border-radius:var(--radius);padding:19px;min-width:0}.stat{grid-column:span 3}.stat .label{color:var(--muted);font-size:12px}.stat .value{font-size:29px;font-weight:800;letter-spacing:-1px;margin:13px 0 5px}.stat .hint{font-size:11px;color:var(--muted)}.stat .accent{color:var(--cyan)}.wide{grid-column:span 8}.narrow{grid-column:span 4}.half{grid-column:span 6}.cardhead{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:15px}.cardhead h3{font-size:14px;margin:0}.subtle{font-size:11px;color:var(--muted)}.empty{border:1px dashed #344961;border-radius:13px;padding:26px 18px;text-align:center;color:var(--muted)}.empty .bigicon{font-size:27px;margin-bottom:8px}.empty strong{display:block;color:var(--text);font-size:13px;margin-bottom:6px}.empty p{font-size:12px;line-height:1.55;margin:0 auto 13px;max-width:390px}.notice{display:flex;gap:12px;padding:13px 14px;border-radius:13px;background:#172b3b;border:1px solid #29485c;color:#b9dce7;font-size:12px;line-height:1.5;margin-bottom:16px}.notice b{color:#e8fbff}.rowitem{display:flex;align-items:center;gap:12px;padding:13px 0;border-top:1px solid var(--line)}.rowitem:first-of-type{border-top:0}.dot{width:9px;height:9px;border-radius:50%;background:var(--amber);flex:none}.rowitem strong{font-size:12px}.rowitem small{display:block;color:var(--muted);font-size:11px;margin-top:4px}.rowitem .right{margin-left:auto;color:var(--muted);font-size:11px}.featurelist{display:grid;gap:10px}.feature{display:flex;gap:11px;align-items:flex-start}.check{color:var(--green);font-weight:900}.feature span:last-child{font-size:12px;color:#c1cee0;line-height:1.45}.sectiontitle{font-size:19px;margin:0 0 6px}.sectiondesc{color:var(--muted);font-size:13px;margin:0 0 20px;line-height:1.5}.provider{display:flex;align-items:center;gap:12px}.providericon{width:38px;height:38px;border-radius:12px;background:#1e3048;display:grid;place-items:center;font-weight:900}.provider strong{font-size:13px}.provider small{display:block;color:var(--muted);font-size:11px;margin-top:3px}.status{font-size:10px;padding:5px 8px;border:1px solid var(--line);border-radius:99px;color:var(--muted);margin-left:auto}.formrow{display:flex;gap:9px;margin-top:12px}.field{background:#0b1421;border:1px solid var(--line);color:var(--text);padding:11px 12px;border-radius:10px;width:100%;outline:none}.field:focus{border-color:var(--cyan)}.switchrow{display:flex;justify-content:space-between;gap:20px;padding:15px 0;border-bottom:1px solid var(--line);font-size:12px}.switchrow small{display:block;color:var(--muted);margin-top:4px;line-height:1.4}.toast{position:fixed;bottom:20px;right:20px;background:#1b3344;border:1px solid #3d6878;padding:12px 16px;border-radius:12px;font-size:12px;box-shadow:0 12px 40px #0008;display:none;z-index:5}.toast.show{display:block}.mobilemenu{display:none}
-@media(max-width:900px){.shell{grid-template-columns:1fr}.sidebar{position:sticky;top:0;z-index:4;padding:10px 14px;border-right:0;border-bottom:1px solid var(--line);flex-direction:row;align-items:center;gap:12px}.brand{padding:0}.brandmark{width:34px;height:34px}.brand small,.navlabel,.sidefoot{display:none}.nav{display:flex;overflow:auto;margin-left:auto}.nav button{padding:9px;font-size:0;gap:0}.nav .ico{font-size:17px}.main{padding-top:22px}.stat{grid-column:span 6}.wide,.narrow{grid-column:span 12}}@media(max-width:560px){.topbar{align-items:flex-start}.topactions .pill{display:none}.welcome{align-items:flex-start;flex-direction:column}.half{grid-column:span 12}.stat .value{font-size:25px}.card{padding:15px}.main{padding-left:14px;padding-right:14px}}
-</style></head>
-<body><div class="shell">
-<aside class="sidebar">
-<div class="brand"><div class="brandmark">S</div><div><strong>SOCIAL WATCH</strong><small>Clarity, with consent</small></div></div>
-<div class="navlabel">Workspace</div>
-<nav class="nav" aria-label="Main navigation">
-<button class="active" data-view="overview"><span class="ico">⌂</span>Overview</button>
-<button data-view="activity"><span class="ico">◷</span>Activity</button>
-<button data-view="connections"><span class="ico">◎</span>Connections</button>
-<button data-view="alerts"><span class="ico">♧</span>Alerts</button>
-<button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
-<button data-view="billing"><span class="ico">▤</span>Plan & billing</button>
-</nav>
-<div class="sidefoot"><div class="eyebrow">Built around trust</div><p>Every shared connection must be authorized by its account owner. Access can be reviewed and revoked.</p><button class="btn" style="width:100%" data-go="privacy">Review privacy</button></div>
-</aside>
-<main class="main">
-<header class="topbar"><div><div class="eyebrow">Your workspace</div><h1 id="pageTitle">Overview</h1></div><div class="topactions"><span class="pill">PREVIEW MODE · DEMO DATA</span><div class="avatar" title="Demo profile">SW</div></div></header>
-<section class="view active" id="overview">
-<div class="welcome"><div><h2>Welcome to Social Watch</h2><p>A clearer view of social activity, built on permission—not guesswork.</p></div><button class="btn primary" data-go="connections">Explore connections&nbsp; →</button></div>
-<div class="notice"><span>ⓘ</span><div><b>This is a product preview.</b> No social accounts are connected, no real activity is being monitored, and no payments are being collected in this version.</div></div>
-<div class="grid">
-<div class="card stat"><div class="label">Connected accounts</div><div class="value">0</div><div class="hint">No provider authorization yet</div></div>
-<div class="card stat"><div class="label">Shared consent grants</div><div class="value">0</div><div class="hint">Consent is always explicit</div></div>
-<div class="card stat"><div class="label">Activity observations</div><div class="value">0</div><div class="hint">No data collected</div></div>
-<div class="card stat"><div class="label">Active alerts</div><div class="value">0</div><div class="hint">Nothing is being tracked</div></div>
-<div class="card wide"><div class="cardhead"><h3>Activity overview</h3><span class="subtle">Live data unavailable</span></div><div class="empty"><div class="bigicon">◷</div><strong>Your activity timeline will appear here</strong><p>When an approved provider integration is available and an account owner chooses to connect, authorized observations can be displayed with their source and timestamp.</p><button class="btn" data-go="connections">View integrations</button></div></div>
-<div class="card narrow"><div class="cardhead"><h3>Trust & transparency</h3><span class="subtle">Core safeguards</span></div><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Clear, revocable permission for every shared scope</span></div><div class="feature"><span class="check">✓</span><span>Source and timestamp shown with observations</span></div><div class="feature"><span class="check">✓</span><span>No private-message scraping or covert tracking</span></div><div class="feature"><span class="check">✓</span><span>Export and deletion designed into the product</span></div></div></div>
-<div class="card half"><div class="cardhead"><h3>Recent workspace events</h3><span class="subtle">Latest first</span></div><div class="empty"><strong>No events yet</strong><p>Consent changes, connection events, and evidence access will be recorded here when the secure backend is enabled.</p></div></div>
-<div class="card half"><div class="cardhead"><h3>Next steps</h3></div><div class="rowitem"><span class="dot"></span><div><strong>Set up secure sign-in</strong><small>Authentication and account recovery</small></div><span class="right">Pending</span></div><div class="rowitem"><span class="dot"></span><div><strong>Approve official integrations</strong><small>Provider APIs and OAuth review</small></div><span class="right">Pending</span></div><div class="rowitem"><span class="dot"></span><div><strong>Enable subscription billing</strong><small>Stripe checkout and webhook validation</small></div><span class="right">Pending</span></div></div>
-</div></section>
-<section class="view" id="activity"><h2 class="sectiontitle">Activity timeline</h2><p class="sectiondesc">A chronological record of authorized, source-backed observations. Interpretation is never presented as proof.</p><div class="notice"><span>ⓘ</span><div><b>No activity data is available.</b> Social Watch does not access accounts until an approved integration and the account owner's authorization are in place.</div></div><div class="card"><div class="empty"><div class="bigicon">⌁</div><strong>Your timeline is empty</strong><p>Once available, each item will include its provider, capture method, observation time, and source reference where permitted.</p></div></div></section>
-<section class="view" id="connections"><h2 class="sectiontitle">Account connections</h2><p class="sectiondesc">Connect only accounts you own, using official authorization flows. Never enter a social-media password into Social Watch.</p><div class="notice"><span>ⓘ</span><div><b>Provider integrations are not enabled yet.</b> No providers have been approved or connected. We will only enable documented APIs and account-owner OAuth.</div></div><div class="grid"><div class="card half"><div class="provider"><div class="providericon">f</div><div><strong>Facebook / Instagram</strong><small>Official Meta API review required</small></div><span class="status">Not available</span></div><p class="subtle" style="line-height:1.6;margin:16px 0 0">No login or data access is offered here. Availability depends on provider permissions and approved API scopes.</p></div><div class="card half"><div class="provider"><div class="providericon">𝕏</div><div><strong>X</strong><small>Official API access required</small></div><span class="status">Not available</span></div><p class="subtle" style="line-height:1.6;margin:16px 0 0">Only supported public or explicitly authorized account data may be considered.</p></div><div class="card half"><div class="provider"><div class="providericon">in</div><div><strong>LinkedIn</strong><small>Approved API products required</small></div><span class="status">Not available</span></div></div><div class="card half"><div class="provider"><div class="providericon">＋</div><div><strong>Other providers</strong><small>Evaluated individually</small></div><span class="status">Not available</span></div></div></div></section>
-<section class="view" id="alerts"><h2 class="sectiontitle">Alerts & notifications</h2><p class="sectiondesc">Choose transparent notifications for authorized activity. No alert can infer intent, guilt, or relationship status.</p><div class="card"><div class="empty"><div class="bigicon">♧</div><strong>No alerts configured</strong><p>Alert rules will become available after secure sign-in and supported data integrations are implemented.</p><button class="btn" disabled title="Backend not enabled">Create alert · coming later</button></div></div></section>
-<section class="view" id="privacy"><h2 class="sectiontitle">Consent & privacy center</h2><p class="sectiondesc">People stay in control of their accounts, information, and participation.</p><div class="grid"><div class="card half"><h3 style="font-size:14px;margin-top:0">Consent principles</h3><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Each person authorizes their own account connection.</span></div><div class="feature"><span class="check">✓</span><span>Shared scopes are specific, visible, and revocable.</span></div><div class="feature"><span class="check">✓</span><span>Revoking consent blocks future access and queued work.</span></div><div class="feature"><span class="check">✓</span><span>Evidence has provenance and retention limits.</span></div></div></div><div class="card half"><h3 style="font-size:14px;margin-top:0">Your controls</h3><div class="switchrow"><div><b>Account visibility</b><small>Sharing settings will be managed per workspace.</small></div><span class="status">Not configured</span></div><div class="switchrow"><div><b>Data export</b><small>Download authorized records and account information.</small></div><button class="btn" disabled>Unavailable</button></div><div class="switchrow"><div><b>Delete account</b><small>Request deletion and revoke active connections.</small></div><button class="btn" disabled>Unavailable</button></div></div></div></section>
-<section class="view" id="billing"><h2 class="sectiontitle">Plan & billing</h2><p class="sectiondesc">Straightforward pricing. Checkout will be enabled only after secure Stripe configuration and end-to-end testing.</p><div class="grid"><div class="card half"><div class="eyebrow">Free · preview</div><h2 style="font-size:30px;margin:12px 0">$0</h2><p class="subtle">Explore the product experience.</p><div class="featurelist" style="margin-top:18px"><div class="feature"><span class="check">✓</span><span>Workspace preview</span></div><div class="feature"><span class="check">✓</span><span>Consent and privacy information</span></div><div class="feature"><span class="check">✓</span><span>Basic product guidance</span></div></div><button class="btn" style="margin-top:20px" disabled>Current preview</button></div><div class="card half" style="border-color:#42617a"><div class="eyebrow">Premium · planned</div><h2 style="font-size:30px;margin:12px 0">$25.99 <span style="font-size:13px;color:var(--muted);font-weight:500">/ month</span></h2><p class="subtle">Planned three-day trial, then subscription billing with clear terms.</p><div class="featurelist" style="margin-top:18px"><div class="feature"><span class="check">✓</span><span>Expanded authorized monitoring features</span></div><div class="feature"><span class="check">✓</span><span>Advanced alerts and reports</span></div><div class="feature"><span class="check">✓</span><span>Enhanced history and workspace tools</span></div></div><button class="btn primary" style="margin-top:20px" disabled>Checkout not enabled yet</button></div></div><p class="subtle" style="margin-top:14px">No trial or charge starts from this preview. Final trial length, renewal date, cancellation, and payment terms will be displayed before purchase.</p></section>
-<footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch</span><span>Privacy-first · Consent-led · Source-backed</span></footer>
-</main></div><div class="toast" id="toast" role="status"></div>
-<script>
-const titles={overview:"Overview",activity:"Activity",connections:"Connections",alerts:"Alerts",privacy:"Consent & privacy",billing:"Plan & billing"};
-function showView(name){if(!titles[name])return;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===name));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.getElementById("pageTitle").textContent=titles[name];window.scrollTo({top:0,behavior:"smooth"});}
-document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.view)));
-document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
-if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
-</script></body></html>
+export interface Env {
+  DB: D1Database;
+  ASSETS: Fetcher;
+}
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      "content-type": "application/json; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+    },
+  });
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+
+    if (url.pathname === "/api/health") {
+      if (request.method !== "GET") {
+        return json({ error: "Method not allowed" }, 405);
+      }
+
+      try {
+        await env.DB.prepare("SELECT 1 AS ok").first();
+        return json({
+          ok: true,
+          service: "social-watch-api",
+          database: "connected",
+          timestamp: new Date().toISOString(),
+        });
+      } catch {
+        return json({
+          ok: false,
+          service: "social-watch-api",
+          database: "unavailable",
+        }, 503);
+      }
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      return json({ error: "Not found" }, 404);
+    }
+
+    return env.ASSETS.fetch(request);
+  },
+};

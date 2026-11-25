@@ -1,196 +1,130 @@
 export interface Env {
-  APP_ORIGIN?: string;
+  APP_ORIGIN: string;
+  DB: D1Database;
+  RESEND_API_KEY?: string;
+  AUTH_FROM_EMAIL?: string;
+  STRIPE_SECRET_KEY?: string;
+  STRIPE_PRICE_ID?: string;
   STRIPE_WEBHOOK_SECRET?: string;
-  DB?: D1Database;
+  STRIPE_SUCCESS_URL?: string;
+  STRIPE_CANCEL_URL?: string;
 }
-
-const json = (data: unknown, status = 200, origin = "") =>
-  new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      "content-type": "application/json; charset=utf-8",
-      "cache-control": "no-store",
-      "x-content-type-options": "nosniff",
-      "referrer-policy": "no-referrer",
-      "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
-      ...(origin ? { "access-control-allow-origin": origin, "vary": "Origin" } : {}),
-    },
-  });
-
-const hex = (bytes: ArrayBuffer) =>
-  [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
-
-async function verifyStripeSignature(
-  rawBody: string,
-  header: string | null,
-  secret: string,
-): Promise<boolean> {
-  if (!header) return false;
-  const parts = header.split(",").map((part) => part.split("=", 2));
-  const timestamp = parts.find(([key]) => key === "t")?.[1];
-  const signatures = parts.filter(([key]) => key === "v1").map(([, value]) => value);
-  if (!timestamp || !/^\d+$/.test(timestamp) || signatures.length === 0) return false;
-  if (Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp)) > 300) return false;
-
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const expected = hex(await crypto.subtle.sign(
-    "HMAC",
-    key,
-    new TextEncoder().encode(`${timestamp}.${rawBody}`),
-  ));
-  return signatures.some((signature) => {
-    if (!/^[a-f0-9]{64}$/i.test(signature) || signature.length !== expected.length) return false;
-    let mismatch = 0;
-    for (let i = 0; i < expected.length; i++) {
-      mismatch |= expected.charCodeAt(i) ^ signature.toLowerCase().charCodeAt(i);
-    }
-    return mismatch === 0;
-  });
+const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
+const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const digest=async(s:string)=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
+const cookie=(r:Request,n:string)=>r.headers.get("cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="))?.slice(n.length+1)||"";
+const id=()=>crypto.randomUUID();
+const unix=()=>Math.floor(Date.now()/1000);
+async function userFor(req:Request,env:Env){
+ const token=cookie(req,"sw_session"); if(!token)return null;
+ const row=await env.DB.prepare("SELECT u.id,u.email,u.display_name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.deleted_at IS NULL").bind(await digest(token),unix()).first<any>();
+ return row||null;
 }
-
-const isoFromUnix = (value: unknown): string | null =>
-  typeof value === "number" && Number.isFinite(value)
-    ? new Date(value * 1000).toISOString()
-    : null;
-
-async function handleStripeWebhook(request: Request, env: Env): Promise<Response> {
-  if (!env.STRIPE_WEBHOOK_SECRET || !env.DB) {
-    return json({ error: "webhook_not_configured" }, 503);
-  }
-
-  const rawBody = await request.text();
-  const valid = await verifyStripeSignature(
-    rawBody,
-    request.headers.get("stripe-signature"),
-    env.STRIPE_WEBHOOK_SECRET,
-  );
-  if (!valid) return json({ error: "invalid_signature" }, 400);
-
-  let event: any;
-  try {
-    event = JSON.parse(rawBody);
-  } catch {
-    return json({ error: "invalid_payload" }, 400);
-  }
-  if (typeof event?.id !== "string" || typeof event?.type !== "string") {
-    return json({ error: "invalid_event" }, 400);
-  }
-
-  // Claim each verified event once. Concurrent duplicate deliveries cannot
-  // apply the same subscription transition twice.
-  const claimed = await env.DB.prepare(
-    "INSERT OR IGNORE INTO stripe_webhook_events (event_id, event_type) VALUES (?, ?)",
-  ).bind(event.id, event.type).run();
-  if ((claimed.meta?.changes ?? 0) === 0) return json({ received: true, duplicate: true });
-
-  try {
-    const object = event.data?.object ?? {};
-    const subscriptionId =
-      typeof object.id === "string" && event.type.startsWith("customer.subscription.")
-        ? object.id
-        : typeof object.subscription === "string"
-          ? object.subscription
-          : object.subscription?.id;
-
-    if (event.type === "customer.subscription.created" ||
-        event.type === "customer.subscription.updated") {
-      const userId = object.metadata?.user_id;
-      const customerId = typeof object.customer === "string" ? object.customer : object.customer?.id;
-      if (typeof userId === "string" && typeof customerId === "string" &&
-          typeof object.id === "string" && typeof object.status === "string") {
-        await env.DB.prepare(`
-          INSERT INTO subscriptions
-            (id, user_id, stripe_customer_id, stripe_subscription_id, status, trial_end, current_period_end, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-          ON CONFLICT(user_id) DO UPDATE SET
-            stripe_customer_id = excluded.stripe_customer_id,
-            stripe_subscription_id = excluded.stripe_subscription_id,
-            status = excluded.status,
-            trial_end = excluded.trial_end,
-            current_period_end = excluded.current_period_end,
-            updated_at = excluded.updated_at
-        `).bind(
-          `stripe_${object.id}`,
-          userId,
-          customerId,
-          object.id,
-          object.status,
-          isoFromUnix(object.trial_end),
-          isoFromUnix(object.current_period_end),
-        ).run();
-      }
-    } else if (event.type === "customer.subscription.deleted" && typeof subscriptionId === "string") {
-      await env.DB.prepare(
-        "UPDATE subscriptions SET status = 'canceled', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
-      ).bind(subscriptionId).run();
-    } else if (event.type === "invoice.payment_failed" && typeof subscriptionId === "string") {
-      await env.DB.prepare(
-        "UPDATE subscriptions SET status = 'past_due', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
-      ).bind(subscriptionId).run();
-    } else if (event.type === "invoice.paid" && typeof subscriptionId === "string") {
-      await env.DB.prepare(
-        "UPDATE subscriptions SET status = 'active', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ? AND status = 'past_due'",
-      ).bind(subscriptionId).run();
-    }
-  } catch {
-    // Release the event claim so Stripe's retry can safely process it again.
-    await env.DB.prepare("DELETE FROM stripe_webhook_events WHERE event_id = ?")
-      .bind(event.id).run();
-    return json({ error: "webhook_processing_failed" }, 500);
-  }
-
-  return json({ received: true });
+function validEmail(e:string){return e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}
+async function requestCode(req:Request,env:Env,origin:string){
+ if(!env.RESEND_API_KEY||!env.AUTH_FROM_EMAIL)return json({error:"email_auth_not_configured",message:"Email sign-in is not enabled until the mail provider is configured."},503,origin);
+ const body=await req.json<any>().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();
+ if(!validEmail(email))return json({error:"invalid_email"},400,origin);
+ const old=await env.DB.prepare("SELECT requested_at FROM auth_codes WHERE email=?").bind(email).first<any>();
+ if(old&&unix()-Number(old.requested_at)<60)return json({error:"please_wait_before_requesting_another_code"},429,origin);
+ const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
+ await env.DB.prepare("INSERT INTO auth_codes(email,code_hash,expires_at,attempts,requested_at) VALUES(?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,requested_at=excluded.requested_at").bind(email,await digest(email+":"+code),unix()+600,unix()).run();
+ const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.AUTH_FROM_EMAIL,to:[email],subject:"Your Social Watch sign-in code",text:"Your Social Watch sign-in code is "+code+". It expires in 10 minutes. If you did not request this, you can ignore this email."})});
+ if(!sent.ok){await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();return json({error:"email_delivery_failed"},502,origin);}
+ return json({ok:true,message:"If this address can receive sign-in mail, a code is on its way."},200,origin);
 }
-
-export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const origin = request.headers.get("Origin") || "";
-    const allowedOrigin = env.APP_ORIGIN && origin === env.APP_ORIGIN ? origin : "";
-
-    if (url.pathname === "/api/stripe/webhook") {
-      if (request.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-      return handleStripeWebhook(request, env);
-    }
-
-    if (request.method === "OPTIONS") {
-      if (!allowedOrigin) return new Response(null, { status: 403 });
-      return new Response(null, {
-        status: 204,
-        headers: {
-          "access-control-allow-origin": allowedOrigin,
-          "access-control-allow-methods": "GET, POST, DELETE, OPTIONS",
-          "access-control-allow-headers": "content-type, authorization",
-          "access-control-max-age": "600",
-          "vary": "Origin",
-        },
-      });
-    }
-
-    if (url.pathname === "/api/health" && request.method === "GET") {
-      return json({ ok: true, service: "social-watch-api", stage: "foundation", authentication: "not-configured" }, 200, allowedOrigin);
-    }
-
-    if (url.pathname === "/api/v1/integrations" && request.method === "GET") {
-      return json({
-        integrations: [],
-        message: "No social providers are enabled. Provider access requires approved official APIs and account-owner OAuth consent.",
-      }, 200, allowedOrigin);
-    }
-
-    if (url.pathname.startsWith("/api/v1/")) {
-      return json({
-        error: "not_configured",
-        message: "This endpoint is not enabled until authentication and authorization are implemented.",
-      }, 501, allowedOrigin);
-    }
-
-    return json({ error: "not_found" }, 404, allowedOrigin);
-  },
-};
+async function verifyCode(req:Request,env:Env,origin:string){
+ const body=await req.json<any>().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();const code=String(body.code||"").trim();
+ if(!validEmail(email)||!/^\d{6}$/.test(code))return json({error:"invalid_code"},400,origin);
+ const row=await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_codes WHERE email=?").bind(email).first<any>();
+ if(!row||Number(row.expires_at)<unix()||Number(row.attempts)>=5){await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();return json({error:"code_expired_or_invalid"},400,origin);}
+ const ok=await digest(email+":"+code)===row.code_hash;
+ if(!ok){await env.DB.prepare("UPDATE auth_codes SET attempts=attempts+1 WHERE email=?").bind(email).run();return json({error:"code_expired_or_invalid"},400,origin);}
+ await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();
+ const userId=id();
+ await env.DB.prepare("INSERT INTO users(id,email,display_name) VALUES(?,?,?) ON CONFLICT(email) DO NOTHING").bind(userId,email,email.split("@")[0]).run();
+ const user=await env.DB.prepare("SELECT id,email,display_name FROM users WHERE email=?").bind(email).first<any>();
+ const workspace=await env.DB.prepare("SELECT id FROM workspaces WHERE owner_user_id=? LIMIT 1").bind(user.id).first<any>();
+ if(!workspace){const wid=id();await env.DB.prepare("INSERT INTO workspaces(id,owner_user_id,name) VALUES(?,?,?)").bind(wid,user.id,"My workspace").run();await env.DB.prepare("INSERT OR IGNORE INTO workspace_members(workspace_id,user_id,role,consent_status,consented_at) VALUES(?,?,'owner','active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(wid,user.id).run();}
+ const token=crypto.randomUUID()+crypto.randomUUID();await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await digest(token),user.id,unix()+60*60*24*30).run();
+ return json({ok:true,user:{id:user.id,email:user.email,display_name:user.display_name}},200,origin,{"set-cookie":"sw_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000"});
+}
+async function stripeWebhook(req:Request,env:Env){
+ if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
+ const raw=await req.text(),header=req.headers.get("stripe-signature")||"";
+ const parts=header.split(",").map(x=>x.split("=",2)),ts=parts.find(x=>x[0]==="t")?.[1],sigs=parts.filter(x=>x[0]==="v1").map(x=>x[1]);
+ if(!ts||!/^\d+$/.test(ts)||Math.abs(unix()-Number(ts))>300)return json({error:"invalid_signature"},400);
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(env.STRIPE_WEBHOOK_SECRET),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ const expected=hex(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(ts+"."+raw)));
+ if(!sigs.some(s=>s===expected))return json({error:"invalid_signature"},400);
+ let event:any;try{event=JSON.parse(raw)}catch{return json({error:"invalid_payload"},400)}
+ if(!event.id||!event.type)return json({error:"invalid_event"},400);
+ const claim=await env.DB.prepare("INSERT OR IGNORE INTO stripe_webhook_events(event_id,event_type) VALUES(?,?)").bind(event.id,event.type).run();
+ if((claim.meta?.changes??0)===0)return json({received:true,duplicate:true});
+ try{
+  const o=event.data?.object||{},sid=event.type.startsWith("customer.subscription.")?o.id:(typeof o.subscription==="string"?o.subscription:o.subscription?.id);
+  if(["customer.subscription.created","customer.subscription.updated"].includes(event.type)&&o.metadata?.user_id&&o.customer&&o.id&&o.status){
+   const customer=typeof o.customer==="string"?o.customer:o.customer.id;
+   await env.DB.prepare("INSERT INTO subscriptions(id,user_id,stripe_customer_id,stripe_subscription_id,status,trial_end,current_period_end,updated_at) VALUES(?,?,?,?,?,?,?,strftime('%Y-%m-%dT%H:%M:%fZ','now')) ON CONFLICT(user_id) DO UPDATE SET stripe_customer_id=excluded.stripe_customer_id,stripe_subscription_id=excluded.stripe_subscription_id,status=excluded.status,trial_end=excluded.trial_end,current_period_end=excluded.current_period_end,updated_at=excluded.updated_at").bind("sub_"+o.id,o.metadata.user_id,customer,o.id,o.status,o.trial_end?new Date(o.trial_end*1000).toISOString():null,o.current_period_end?new Date(o.current_period_end*1000).toISOString():null).run();
+  }else if(event.type==="customer.subscription.deleted"&&sid){await env.DB.prepare("UPDATE subscriptions SET status='canceled',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id=?").bind(sid).run();}
+  else if(event.type==="invoice.payment_failed"&&sid){await env.DB.prepare("UPDATE subscriptions SET status='past_due',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id=?").bind(sid).run();}
+  else if(event.type==="invoice.paid"&&sid){await env.DB.prepare("UPDATE subscriptions SET status='active',updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id=? AND status='past_due'").bind(sid).run();}
+ }catch{await env.DB.prepare("DELETE FROM stripe_webhook_events WHERE event_id=?").bind(event.id).run();return json({error:"webhook_processing_failed"},500)}
+ return json({received:true});
+}
+export default {async fetch(req:Request,env:Env):Promise<Response>{
+ const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=origin===env.APP_ORIGIN?origin:"";
+ if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
+ if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}):new Response(null,{status:403});
+ if(origin&& !allowed)return json({error:"origin_not_allowed"},403);
+ if(u.pathname==="/api/health"&&req.method==="GET")return json({ok:true,service:"social-watch-api",database:"configured",auth:"email-code"},200,allowed);
+ if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
+ if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed);
+ if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});}
+ const user=await userFor(req,env);
+ if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
+ if(u.pathname==="/api/workspaces"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const rows=await env.DB.prepare("SELECT w.id,w.name,w.created_at,wm.role,wm.consent_status FROM workspaces w JOIN workspace_members wm ON wm.workspace_id=w.id WHERE wm.user_id=? AND wm.consent_status='active'").bind(user.id).all();
+  return json({workspaces:rows.results},200,allowed);
+ }
+ if(u.pathname==="/api/alerts"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const rows=await env.DB.prepare("SELECT id,rule_json,status,created_at,resolved_at FROM alerts WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
+  return json({alerts:rows.results},200,allowed);
+ }
+ if(u.pathname==="/api/alerts"&&req.method==="POST"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const b=await req.json<any>().catch(()=>({})),title=String(b.title||"").trim();
+  if(!title||title.length>100)return json({error:"invalid_alert_title"},400,allowed);
+  const aid=id(),rule=JSON.stringify({title,description:String(b.description||"").slice(0,500),kind:"manual"});await env.DB.prepare("INSERT INTO alerts(id,user_id,rule_json) VALUES(?,?,?)").bind(aid,user.id,rule).run();
+  return json({id:aid,status:"active"},201,allowed);
+ }
+ if(u.pathname.startsWith("/api/alerts/")&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const aid=u.pathname.split("/").pop();await env.DB.prepare("DELETE FROM alerts WHERE id=? AND user_id=?").bind(aid,user.id).run();return json({ok:true},200,allowed);
+ }
+ if(u.pathname==="/api/billing/subscription"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const sub=await env.DB.prepare("SELECT status,trial_end,current_period_end FROM subscriptions WHERE user_id=?").bind(user.id).first();
+  return json({subscription:sub||{status:"free"}},200,allowed);
+ }
+ if(u.pathname==="/api/billing/checkout"&&req.method==="POST"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  if(!env.STRIPE_SECRET_KEY||!env.STRIPE_PRICE_ID)return json({error:"billing_not_configured"},503,allowed);
+  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/?billing=cancel","customer_email":user.email});
+  const res=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
+  const data:any=await res.json();if(!res.ok)return json({error:"checkout_unavailable",detail:data.error?.message||"Stripe rejected checkout"},502,allowed);
+  return json({url:data.url},200,allowed);
+ }
+ if(u.pathname==="/api/billing/portal"&&req.method==="POST"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  if(!env.STRIPE_SECRET_KEY)return json({error:"billing_not_configured"},503,allowed);
+  const sub=await env.DB.prepare("SELECT stripe_customer_id FROM subscriptions WHERE user_id=?").bind(user.id).first<any>();if(!sub?.stripe_customer_id)return json({error:"no_billing_customer"},404,allowed);
+  const form=new URLSearchParams({customer:sub.stripe_customer_id,return_url:env.APP_ORIGIN+"/?view=billing"});
+  const res=await fetch("https://api.stripe.com/v1/billing_portal/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
+  const data:any=await res.json();if(!res.ok)return json({error:"portal_unavailable"},502,allowed);return json({url:data.url},200,allowed);
+ }
+ if(u.pathname.startsWith("/api/"))return json({error:"not_found"},404,allowed);
+ return json({error:"not_found"},404,allowed);
+}};

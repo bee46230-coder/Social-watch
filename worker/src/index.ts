@@ -89,53 +89,60 @@ async function handleStripeWebhook(request: Request, env: Env): Promise<Response
   ).bind(event.id, event.type).run();
   if ((claimed.meta?.changes ?? 0) === 0) return json({ received: true, duplicate: true });
 
-  const object = event.data?.object ?? {};
-  const subscriptionId =
-    typeof object.id === "string" && event.type.startsWith("customer.subscription.")
-      ? object.id
-      : typeof object.subscription === "string"
-        ? object.subscription
-        : object.subscription?.id;
+  try {
+    const object = event.data?.object ?? {};
+    const subscriptionId =
+      typeof object.id === "string" && event.type.startsWith("customer.subscription.")
+        ? object.id
+        : typeof object.subscription === "string"
+          ? object.subscription
+          : object.subscription?.id;
 
-  if (event.type === "customer.subscription.created" ||
-      event.type === "customer.subscription.updated") {
-    const userId = object.metadata?.user_id;
-    const customerId = typeof object.customer === "string" ? object.customer : object.customer?.id;
-    if (typeof userId === "string" && typeof customerId === "string" &&
-        typeof object.id === "string" && typeof object.status === "string") {
-      await env.DB.prepare(`
-        INSERT INTO subscriptions
-          (id, user_id, stripe_customer_id, stripe_subscription_id, status, trial_end, current_period_end, updated_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
-        ON CONFLICT(user_id) DO UPDATE SET
-          stripe_customer_id = excluded.stripe_customer_id,
-          stripe_subscription_id = excluded.stripe_subscription_id,
-          status = excluded.status,
-          trial_end = excluded.trial_end,
-          current_period_end = excluded.current_period_end,
-          updated_at = excluded.updated_at
-      `).bind(
-        `stripe_${object.id}`,
-        userId,
-        customerId,
-        object.id,
-        object.status,
-        isoFromUnix(object.trial_end),
-        isoFromUnix(object.current_period_end),
-      ).run();
+    if (event.type === "customer.subscription.created" ||
+        event.type === "customer.subscription.updated") {
+      const userId = object.metadata?.user_id;
+      const customerId = typeof object.customer === "string" ? object.customer : object.customer?.id;
+      if (typeof userId === "string" && typeof customerId === "string" &&
+          typeof object.id === "string" && typeof object.status === "string") {
+        await env.DB.prepare(`
+          INSERT INTO subscriptions
+            (id, user_id, stripe_customer_id, stripe_subscription_id, status, trial_end, current_period_end, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+          ON CONFLICT(user_id) DO UPDATE SET
+            stripe_customer_id = excluded.stripe_customer_id,
+            stripe_subscription_id = excluded.stripe_subscription_id,
+            status = excluded.status,
+            trial_end = excluded.trial_end,
+            current_period_end = excluded.current_period_end,
+            updated_at = excluded.updated_at
+        `).bind(
+          `stripe_${object.id}`,
+          userId,
+          customerId,
+          object.id,
+          object.status,
+          isoFromUnix(object.trial_end),
+          isoFromUnix(object.current_period_end),
+        ).run();
+      }
+    } else if (event.type === "customer.subscription.deleted" && typeof subscriptionId === "string") {
+      await env.DB.prepare(
+        "UPDATE subscriptions SET status = 'canceled', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
+      ).bind(subscriptionId).run();
+    } else if (event.type === "invoice.payment_failed" && typeof subscriptionId === "string") {
+      await env.DB.prepare(
+        "UPDATE subscriptions SET status = 'past_due', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
+      ).bind(subscriptionId).run();
+    } else if (event.type === "invoice.paid" && typeof subscriptionId === "string") {
+      await env.DB.prepare(
+        "UPDATE subscriptions SET status = 'active', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ? AND status = 'past_due'",
+      ).bind(subscriptionId).run();
     }
-  } else if (event.type === "customer.subscription.deleted" && typeof subscriptionId === "string") {
-    await env.DB.prepare(
-      "UPDATE subscriptions SET status = 'canceled', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
-    ).bind(subscriptionId).run();
-  } else if (event.type === "invoice.payment_failed" && typeof subscriptionId === "string") {
-    await env.DB.prepare(
-      "UPDATE subscriptions SET status = 'past_due', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ?",
-    ).bind(subscriptionId).run();
-  } else if (event.type === "invoice.paid" && typeof subscriptionId === "string") {
-    await env.DB.prepare(
-      "UPDATE subscriptions SET status = 'active', updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE stripe_subscription_id = ? AND status = 'past_due'",
-    ).bind(subscriptionId).run();
+  } catch {
+    // Release the event claim so Stripe's retry can safely process it again.
+    await env.DB.prepare("DELETE FROM stripe_webhook_events WHERE event_id = ?")
+      .bind(event.id).run();
+    return json({ error: "webhook_processing_failed" }, 500);
   }
 
   return json({ received: true });

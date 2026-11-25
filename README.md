@@ -2,37 +2,51 @@
 
 Consent-first social activity awareness and relationship transparency.
 
-> **Status: foundation / preview. Not production-ready.** No social platform is connected, no private account data is collected, and no payment is processed yet.
+> **Status: deployed-preview codebase; production activation still requires configuration, testing, and owner-controlled approvals.** The repository includes a responsive PWA, Cloudflare Workers API, D1 migrations, passwordless email sign-in, private personal workspaces/reminders, and Stripe subscription route foundations. No social account is currently connected and no social activity is monitored.
 
 ## Product principles
+
 - Public information only where platform terms and approved APIs permit it.
 - Private account connections only through the account owner's official OAuth authorization.
 - Partner transparency is mutual, scope-specific, visible, and revocable.
 - Evidence and AI interpretation remain separate. Every observation needs provenance.
 - No covert surveillance, private-message scraping, credential/session theft, location tracking, privacy bypass, or cheating/guilt scores.
 
-## Local preview
-Serve the repository root:
+## Current implementation
+
+- Mobile-first PWA with overview, activity, connections, alerts, privacy, and billing sections.
+- Passwordless six-digit email code sign-in (Resend required); one-time codes are hashed, expire after ten minutes, and have attempt/resend limits.
+- Hashed server-side sessions in D1 and HttpOnly Secure cookies.
+- Default personal workspace creation and private manual reminder CRUD.
+- Stripe Checkout and Customer Portal routes gated on Worker secrets and an existing Stripe Price.
+- Signature-verified, timestamp-limited, idempotent Stripe subscription webhook.
+- D1 schema migrations and a one-command Cloudflare deployment script.
+
+Manual reminders are not automated social alerts. No provider integration is enabled and the app does not read any social account.
+
+## Configure and deploy
+
+See [worker/DEPLOYMENT.md](worker/DEPLOYMENT.md). With Node.js, Wrangler, and access to the correct Cloudflare account:
+
 ```bash
-python3 -m http.server 8000
+bash scripts/deploy-social-watch.sh
 ```
-Open http://localhost:8000. The PWA service worker works on localhost or HTTPS.
 
-## Planned production stack
-- Web/PWA: TypeScript frontend, responsive mobile-first UI.
-- API: Cloudflare Workers with strict request validation and per-user authorization.
-- Database: Cloudflare D1 with migrations and tenant-scoped access checks.
-- Evidence: private Cloudflare R2 bucket, short-lived signed URLs, file validation and retention.
-- Jobs: Cloudflare Queues for permitted provider sync and webhook work.
-- Billing: Stripe Checkout + verified webhooks. Proposed Premium price: $25.99/month after a clearly disclosed 3-day trial.
-- Android: installable PWA first; native package can follow after product and security validation.
+The script asks for a verified Resend sender and API key, applies D1 migrations, configures email auth, and deploys API and frontend Workers. Stripe setup is optional and must use test mode until all payment checks and approvals pass.
 
-## Launch requirements
-1. Authentication, account recovery, MFA/passkeys, session revocation.
-2. Explicit consent records and authorization checks on every workspace read/write.
-3. Official provider OAuth/API approvals; no unsupported scraping.
-4. Encrypted secrets, private evidence storage, audit logs, export and deletion.
-5. Stripe test-mode checkout, webhook signature verification, trial/cancellation tests.
-6. Privacy policy, terms, threat model, security review and platform-policy review.
+## Intended pricing
 
-See API-CONTRACT.md and SECURITY.md. Never commit API keys, passwords, access tokens, private evidence, or environment files.
+Premium is planned at USD 25.99/month after a clearly disclosed three-day trial. Checkout remains unavailable until a recurring Price ID and Stripe secrets are configured and the full test flow is validated. No customer is charged by deploying this code.
+
+## Production launch requirements
+
+1. Verify email delivery and cross-origin session-cookie behavior in supported mobile browsers; add robust IP/device rate limiting and MFA/passkeys.
+2. Implement consent invitations, acceptance, scope-specific revocation, audit review, export, and deletion.
+3. Obtain official social platform developer access and approvals; implement documented OAuth scopes only.
+4. Encrypt provider refresh tokens with managed key encryption and implement rotation/disconnect.
+5. Complete private evidence storage only if needed, with validation, access controls, retention and deletion.
+6. Configure Stripe in test mode; test trial, checkout, renewals, failed payments, cancellation, portal, duplicate/out-of-order webhooks, and entitlements.
+7. Publish reviewed Privacy Policy, Terms, retention schedule, support/refund/cancellation details, tax handling, and incident response.
+8. Complete security, dependency, accessibility, backup/restore, and mobile-browser testing before public launch.
+
+Never commit API keys, passwords, access tokens, private evidence, or environment files.

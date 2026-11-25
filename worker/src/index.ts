@@ -23,7 +23,7 @@ async function userFor(req:Request,env:Env){
 function validEmail(e:string){return e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}
 async function requestCode(req:Request,env:Env,origin:string){
  if(!env.RESEND_API_KEY||!env.AUTH_FROM_EMAIL)return json({error:"email_auth_not_configured",message:"Email sign-in is not enabled until the mail provider is configured."},503,origin);
- const body=await req.json<any>().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();
+ const body=await req.json().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();
  if(!validEmail(email))return json({error:"invalid_email"},400,origin);
  const old=await env.DB.prepare("SELECT requested_at FROM auth_codes WHERE email=?").bind(email).first<any>();
  if(old&&unix()-Number(old.requested_at)<60)return json({error:"please_wait_before_requesting_another_code"},429,origin);
@@ -34,7 +34,7 @@ async function requestCode(req:Request,env:Env,origin:string){
  return json({ok:true,message:"If this address can receive sign-in mail, a code is on its way."},200,origin);
 }
 async function verifyCode(req:Request,env:Env,origin:string){
- const body=await req.json<any>().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();const code=String(body.code||"").trim();
+ const body=await req.json().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();const code=String(body.code||"").trim();
  if(!validEmail(email)||!/^\d{6}$/.test(code))return json({error:"invalid_code"},400,origin);
  const row=await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_codes WHERE email=?").bind(email).first<any>();
  if(!row||Number(row.expires_at)<unix()||Number(row.attempts)>=5){await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();return json({error:"code_expired_or_invalid"},400,origin);}
@@ -95,7 +95,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  }
  if(u.pathname==="/api/alerts"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
-  const b=await req.json<any>().catch(()=>({})),title=String(b.title||"").trim();
+  const b=await req.json().catch(()=>({})),title=String(b.title||"").trim();
   if(!title||title.length>100)return json({error:"invalid_alert_title"},400,allowed);
   const aid=id(),rule=JSON.stringify({title,description:String(b.description||"").slice(0,500),kind:"manual"});await env.DB.prepare("INSERT INTO alerts(id,user_id,rule_json) VALUES(?,?,?)").bind(aid,user.id,rule).run();
   return json({id:aid,status:"active"},201,allowed);

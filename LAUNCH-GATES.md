@@ -1,43 +1,35 @@
 # Social Watch — release gates
 
-This project is currently a deployed preview, not a revenue-ready monitoring service. The current repository has a static PWA, a Cloudflare API foundation, a D1 schema, and explicit disabled-feature responses. A successful health check is not proof that the product is production-ready.
+## Implemented in source
 
-## Automated smoke check
+- Static responsive PWA interface.
+- Cloudflare Worker API with D1 schema.
+- Passwordless email-code sign-in using Resend, hashed one-time codes, expiry/attempt limits, and hashed server sessions.
+- Personal workspace bootstrap and workspace listing.
+- Private manual reminder create/list/delete.
+- Stripe Checkout/Portal routes gated on secrets and Price configuration.
+- Signed, timestamp-limited, idempotent Stripe webhook processing.
+- Same-origin browser POST enforcement and credentialed CORS.
 
-Run from the repository root:
+## Not yet production-ready
 
-```bash
-chmod +x scripts/verify-live.sh
-./scripts/verify-live.sh
-```
+- [ ] Apply all D1 migrations to the remote database.
+- [ ] Configure a verified Resend sender and API key; test email delivery and cookie behavior in Android/mobile browsers.
+- [ ] Add robust IP/device rate limiting, MFA/passkeys, account recovery, session management UI, and security testing.
+- [ ] Finish consent invitation, accept, scope review, revoke, and audit workflows.
+- [ ] Obtain official social-platform API approvals and implement each provider's documented OAuth flow. No scraping or password collection.
+- [ ] Encrypt provider refresh tokens with managed encryption and implement token rotation/disconnect.
+- [ ] Add secure evidence storage only if required, plus export and account deletion.
+- [ ] Add subscription entitlement checks before treating Premium as active.
+- [ ] Create Stripe test Price, configure test secrets, and pass full lifecycle tests. Live checkout remains off until separately approved.
+- [ ] Publish reviewed Terms, Privacy Policy, retention schedule, support contact, refund/cancellation terms, tax handling, and incident response.
+- [ ] Complete accessibility, mobile-browser, dependency, penetration, backup/restore, and production smoke tests.
+- [ ] Deploy frontend/API and verify actual deployed versions.
 
-Override endpoints when testing a preview deployment:
+## Provider and product truth
 
-```bash
-FRONTEND_URL=https://your-preview.example API_URL=https://your-api.example ./scripts/verify-live.sh
-```
+Social Watch does not currently connect to Facebook, Instagram, X, LinkedIn, or other social providers. Manual reminders are not monitoring, do not inspect social accounts, and do not send notifications. The app must not imply otherwise.
 
-The script verifies the public frontend response, API liveness, and that integrations remain disabled until approved. It intentionally does not send credentials, create accounts, or trigger payments.
+## Owner inputs
 
-## Hard launch gates — do not bypass
-
-- [ ] Implement a maintained identity provider or secure authentication service: authorization-code flow, PKCE, verified email, recovery, MFA/passkeys, session rotation and revocation.
-- [ ] Add authorization middleware to every private API route. Enforce workspace membership and exact consent scope server-side; deny by default.
-- [ ] Add consent invitation/accept/revoke flows with clear scope disclosure, audit records, and immediate revocation behavior.
-- [ ] Obtain official platform developer access and approval for each provider. Implement only documented APIs and the account owner's OAuth consent. Never scrape private accounts, DMs, or use collected passwords.
-- [ ] Encrypt provider refresh tokens with managed encryption; redact logs; implement token rotation and disconnect/revocation.
-- [ ] Add rate limits, CSRF protections where cookies are used, strict validation, abuse controls, security headers, and automated authorization tests.
-- [ ] Add private evidence storage only if needed: upload allowlist, malware/content checks, size limits, short-lived signed URLs, retention/deletion and access audit.
-- [ ] Add export, account deletion, consent withdrawal and data-retention jobs; test that backups and queued work honor deletion/revocation.
-- [ ] Publish reviewed Terms, Privacy Policy, retention schedule, contact/support path, and an incident response procedure.
-- [ ] Configure Stripe in test mode, create the approved product/price, verify webhook signatures and idempotency, test trial disclosure, renewals, failed payments, cancellation, refunds and entitlements.
-- [ ] Complete security review, dependency review, accessibility checks, mobile-browser tests, backup/restore test and production smoke tests.
-- [ ] Only then enable paid checkout and advertise live provider functionality.
-
-## Money / pricing
-
-The current UI describes Premium as a proposed $25.99/month plan with a planned three-day trial. No checkout is enabled and no customer is charged. Do not represent the price/trial as an active offer until the Stripe product, price, terms, webhook handling and cancellation path are configured and tested.
-
-## Owner-only inputs that cannot be safely invented
-
-Provider developer credentials and app approvals, the legal business identity and support contact, final privacy/retention terms, and the Stripe account/approved commercial terms must come from the owner. Never paste secrets into source files or chat; configure them as platform secrets.
+A verified email-sending domain, provider developer approvals/credentials, Stripe Price and secrets, legal business/support details, and final legal policies must be supplied/configured by the owner. Never commit secrets.

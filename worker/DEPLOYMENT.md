@@ -1,40 +1,73 @@
-# Cloudflare deployment notes
+# Social Watch deployment
 
-The frontend and API are separate deployments. Keep the existing frontend Worker/site running.
+The frontend and API are separate Cloudflare Workers. The frontend is served from `https://social-watch.bee46230.workers.dev`; the API is `https://social-watch-api.bee46230.workers.dev`.
 
-## API Worker configuration
+## 1. Apply database migrations
 
-The API configuration is `worker/wrangler.jsonc`. It defines:
-- Worker name: `social-watch-api`
-- D1 binding: `DB`
-- D1 database: `social-watch-db`
-- Frontend CORS origin: `https://social-watch.bee46230.workers.dev`
-
-From the repository root, apply the database migration first:
+From the repository root, with the correct Cloudflare account selected:
 
 ```bash
 npx wrangler d1 migrations apply social-watch-db --remote --config worker/wrangler.jsonc
 ```
 
-Then deploy the API Worker:
+This applies the initial workspace schema, Stripe webhook ledger, and passwordless-auth/session tables.
+
+## 2. Configure passwordless email sign-in
+
+Social Watch now supports one-time email codes using Resend. Configure these Worker secrets/vars; never put the API key in GitHub:
+
+```bash
+npx wrangler secret put RESEND_API_KEY --config worker/wrangler.jsonc
+npx wrangler secret put AUTH_FROM_EMAIL --config worker/wrangler.jsonc
+```
+
+Use a sender address on a domain verified with Resend, for example `Social Watch <login@your-verified-domain.com>`. The account email supplied by the owner is the sign-in destination, not a verified sending domain. The frontend currently pre-fills `bee46230@gmail.com`; users may change it.
+
+The API uses six-digit codes, a ten-minute expiry, five verification attempts, a one-minute resend cooldown, hashed code storage, opaque hashed server sessions, and HttpOnly Secure cookies. Verify cross-origin cookie behavior in the target mobile browsers before public launch.
+
+## 3. Deploy the API
 
 ```bash
 npx wrangler deploy --config worker/wrangler.jsonc
 ```
 
-After deployment, verify the API health endpoint at:
+The API enforces the configured `APP_ORIGIN` for browser POST requests and credentialed CORS. Keep that value aligned with the deployed frontend origin.
 
+## 4. Optional Stripe configuration
+
+Checkout and the Customer Portal are implemented as server-side routes, but remain unavailable until a product Price and secrets are configured. Do not enable live payments until test-mode end-to-end checks and legal/business launch gates are complete.
+
+```bash
+npx wrangler secret put STRIPE_SECRET_KEY --config worker/wrangler.jsonc
+npx wrangler secret put STRIPE_WEBHOOK_SECRET --config worker/wrangler.jsonc
 ```
-https://social-watch-api.<your-workers-subdomain>.workers.dev/api/health
+
+Set `STRIPE_PRICE_ID` as a Worker variable only after creating the intended recurring USD 25.99 monthly Price in the approved Stripe account. The code requests a three-day trial and derives the Stripe subscription metadata user ID from the authenticated session. Configure the webhook endpoint:
+
+`https://social-watch-api.bee46230.workers.dev/api/stripe/webhook`
+
+Subscribe to:
+- `customer.subscription.created`
+- `customer.subscription.updated`
+- `customer.subscription.deleted`
+- `invoice.payment_failed`
+- `invoice.paid`
+
+Checkout route: `POST /api/billing/checkout`. Portal route: `POST /api/billing/portal`. Subscription status: `GET /api/billing/subscription`. All require a valid Social Watch session.
+
+## 5. Verify
+
+```bash
+curl -i https://social-watch-api.bee46230.workers.dev/api/health
 ```
 
-A successful response currently reports the service as a foundation with authentication not configured. This is expected at this stage.
+Test email delivery and sign-in in a real browser. Test Stripe in test mode with a test Price and test webhook secret before considering live mode.
 
-## Production requirements still outstanding
+## Current feature boundaries
 
-1. Implement and test authentication, account recovery, authorization, consent checks, rate limiting, and audit logging before enabling data routes.
-2. Create a private R2 bucket and add validated, short-lived upload handling before accepting evidence.
-3. Add Stripe secrets only through Cloudflare Worker secrets. Never place secrets in GitHub files.
-4. Keep payment checkout disabled until webhook signature verification, idempotency, trial terms, cancellation and entitlement tests pass.
-
-The current Worker exposes only a health response and a provider-capability placeholder. It intentionally does not accept user data, credentials, evidence uploads, or payments.
+- Email-code sign-in, session lookup/logout, default personal workspace creation, workspace listing, private manual reminders, subscription status, server-side Checkout/Portal routes, and signed/idempotent Stripe webhook processing are implemented in source.
+- No social-network provider is connected. Provider APIs and OAuth require platform approvals, app credentials, and each account owner's explicit authorization.
+- Manual reminders are not automatic social monitoring or push/email notifications.
+- Evidence upload/storage, consent invitation/accept/revoke workflows, account export/deletion, MFA/passkeys, and subscription entitlement enforcement are not complete.
+- A source-code commit is not a deployment. Confirm the migration and deployment commands succeed in the owner's Cloudflare account.
+- Legal terms, privacy policy, retention rules, tax handling, refunds, customer support, and security review must be completed before public sales.

@@ -1,0 +1,50 @@
+name: Deploy Social Watch API
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "worker/**"
+      - ".github/workflows/deploy-api.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: social-watch-api-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Apply remote D1 migrations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@latest d1 migrations apply social-watch-db --remote --config worker/wrangler.jsonc
+
+      - name: Deploy API Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@latest deploy --config worker/wrangler.jsonc
+
+      - name: Verify API health
+        env:
+          API_BASE_URL: ${{ vars.SOCIAL_WATCH_API_URL }}
+        run: |
+          if [ -z "$API_BASE_URL" ]; then
+            echo "Set the repository variable SOCIAL_WATCH_API_URL to the deployed API base URL, then rerun this workflow to enable the health check."
+            exit 1
+          fi
+          curl --fail --silent --show-error "$API_BASE_URL/api/health"

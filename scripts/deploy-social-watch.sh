@@ -27,7 +27,8 @@ read -r -p "Configure Stripe now? [y/N] " STRIPE_CHOICE
 if [[ "$STRIPE_CHOICE" =~ ^[Yy]$ ]]; then
   echo "Use Stripe TEST-mode keys and a TEST recurring Price until the complete flow is validated."
   read -r -s -p "Stripe secret key (input hidden): " STRIPE_KEY; echo
-  read -r -s -p "Stripe webhook signing secret (input hidden): " STRIPE_HOOK; echo
+  if [[ "$STRIPE_KEY" != sk_test_* ]]; then echo "Refusing to configure a live Stripe key. Use a test-mode key; live checkout requires a separate explicit approval." >&2; unset STRIPE_KEY; exit 1; fi
+  read -r -s -p "Stripe TEST webhook signing secret (input hidden): " STRIPE_HOOK; echo
   read -r -p "Stripe recurring Price ID: " STRIPE_PRICE
   [[ -n "$STRIPE_KEY" ]] && printf '%s' "$STRIPE_KEY" | npx wrangler secret put STRIPE_SECRET_KEY --config worker/wrangler.jsonc
   [[ -n "$STRIPE_HOOK" ]] && printf '%s' "$STRIPE_HOOK" | npx wrangler secret put STRIPE_WEBHOOK_SECRET --config worker/wrangler.jsonc

@@ -27,4 +27,8 @@ else
   fail "unexpected integrations HTTP status: $integrations_code"
 fi
 
+auth_code="$(curl --silent --output /tmp/social-watch-me.json --write-out '%{http_code}' "$API_URL/api/me")"
+[[ "$auth_code" == "401" ]] || fail "unauthenticated /api/me should return 401, got $auth_code"
+pass "private API rejects unauthenticated access"
+
 printf '\nSmoke checks passed. These checks do NOT certify authentication, authorization, provider approval, billing, or production readiness.\n'

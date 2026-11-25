@@ -33,6 +33,15 @@ npx wrangler deploy --config worker/wrangler.jsonc
 
 The API enforces the configured `APP_ORIGIN` for browser POST requests and credentialed CORS. Keep that value aligned with the deployed frontend origin.
 
+## Created Stripe catalog (live mode)
+
+The approved NIGHTHAWK account now has:
+- Product `prod_VhBXwRfch767rD` — Social Watch Premium
+- Monthly USD 25.99 recurring Price `price_1UfnAJ6V7DohW13jQD32IdFm`
+- Tax behavior `exclusive`; product tax code `txcd_10103000` (SaaS — personal use).
+
+The Price ID is stored as a non-secret Worker variable. `BILLING_ENABLED` is deliberately set to `false`. The Stripe account currently has no active tax registrations, so do not enable Checkout yet. After the business confirms where it is registered, record those existing registrations in Stripe, verify Stripe Tax in an appropriate test environment, review the checkout disclosures, and obtain explicit owner approval before setting `BILLING_ENABLED=true`. The API route will then request Stripe automatic tax. No customer has been charged by creating this catalog.
+
 ## 4. Optional Stripe configuration
 
 Checkout and the Customer Portal are implemented as server-side routes, but remain unavailable until a product Price and secrets are configured. Do not enable live payments until test-mode end-to-end checks and legal/business launch gates are complete.

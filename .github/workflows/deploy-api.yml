@@ -19,14 +19,12 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: d1 migrations apply
-          args: social-watch-db --remote --config worker/wrangler.jsonc
+          command: d1 migrations apply social-watch-db --remote --config worker/wrangler.jsonc
 
       - name: Deploy API Worker
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          command: deploy
+          command: deploy --config wrangler.jsonc
           workingDirectory: worker
-          args: --config wrangler.jsonc

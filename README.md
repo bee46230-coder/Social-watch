@@ -34,9 +34,9 @@ bash scripts/deploy-social-watch.sh
 
 The script asks for a verified Resend sender and API key, applies D1 migrations, configures email auth, and deploys API and frontend Workers. Stripe setup is optional and must use test mode until all payment checks and approvals pass.
 
-## Intended pricing
+## Free access and planned monetization
 
-Premium is planned at USD 25.99/month after a clearly disclosed three-day trial. Checkout remains unavailable until a recurring Price ID and Stripe secrets are configured and the full test flow is validated. No customer is charged by deploying this code.
+Social Watch is intended to be free for all users; core access will not require a subscription or payment. Planned revenue sources are clearly labeled advertising, relevant affiliate/referral commissions, and disclosed sponsorships. These revenue integrations are not active yet and require partner approval, privacy review, and applicable legal/tax checks. Revenue is not guaranteed and depends on actual traffic, partner terms, and engagement. Do not sell private account data or personal research. Stripe checkout is not part of the free launch; previously created Stripe products should remain inactive unless the owner later approves a separate paid offering.
 
 ## Production launch requirements
 

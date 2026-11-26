@@ -24,6 +24,10 @@ Consent-first social activity awareness and relationship transparency.
 
 Manual reminders are not automated social alerts. No provider integration is enabled and the app does not read any social account.
 
+## Provider approval preparation
+
+See [docs/PROVIDER-APPROVAL-PACK.md](docs/PROVIDER-APPROVAL-PACK.md) for the provider-by-provider access plan, truthful application descriptions, current API limitations, and owner-only approval steps. No provider access has been approved or configured yet.
+
 ## Configure and deploy
 
 See [worker/DEPLOYMENT.md](worker/DEPLOYMENT.md). With Node.js, Wrangler, and access to the correct Cloudflare account:

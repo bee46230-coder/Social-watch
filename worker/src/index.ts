@@ -1,6 +1,5 @@
 export interface Env {
   APP_ORIGIN: string;
-  ASSETS: Fetcher;
   DB: D1Database;
   RESEND_API_KEY?: string;
   AUTH_FROM_EMAIL?: string;
@@ -128,5 +127,5 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const data:any=await res.json();if(!res.ok)return json({error:"portal_unavailable"},502,allowed);return json({url:data.url},200,allowed);
  }
  if(u.pathname.startsWith("/api/"))return json({error:"not_found"},404,allowed);
- return env.ASSETS.fetch(req);
+ return json({error:"not_found"},404,allowed);
 }};

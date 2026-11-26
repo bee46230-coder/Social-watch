@@ -56,7 +56,8 @@ if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventL
 
 const API="/api";
 const authModal=document.getElementById("authModal"),authMessage=document.getElementById("authMessage");
-let signedInUser=null;\nlet emailAuthEnabled=false;
+let signedInUser=null;
+let emailAuthEnabled=false;
 function authOpen(){if(!emailAuthEnabled){showToast("Email sign-in is still being configured. Device-only reminders are available.");return;}authModal.style.display="grid";authMessage.textContent="";document.getElementById("authEmail").focus();}
 function authClose(){authModal.style.display="none";}
 document.getElementById("accountBtn").addEventListener("click",()=>signedInUser?logout():authOpen());

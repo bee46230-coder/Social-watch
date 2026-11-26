@@ -1,10 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.socialwatch.net/</loc></url>
-  <url><loc>https://www.socialwatch.net/about.html</loc></url>
-  <url><loc>https://www.socialwatch.net/guide.html</loc></url>
-  <url><loc>https://www.socialwatch.net/checklist.html</loc></url>
-  <url><loc>https://www.socialwatch.net/privacy.html</loc></url>
-  <url><loc>https://www.socialwatch.net/terms.html</loc></url>
-  <url><loc>https://www.socialwatch.net/contact.html</loc></url>
+  <url><loc>https://www.socialwatch.net/about</loc></url>
+  <url><loc>https://www.socialwatch.net/guide</loc></url>
+  <url><loc>https://www.socialwatch.net/checklist</loc></url>
+  <url><loc>https://www.socialwatch.net/privacy</loc></url>
+  <url><loc>https://www.socialwatch.net/terms</loc></url>
+  <url><loc>https://www.socialwatch.net/contact</loc></url>
 </urlset>

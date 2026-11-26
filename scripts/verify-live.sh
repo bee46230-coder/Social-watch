@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-FRONTEND_URL="\${FRONTEND_URL:-https://socialwatch.net}"
+FRONTEND_URL="${FRONTEND_URL:-https://www.socialwatch.net}"
 API_URL="\${API_URL:-https://social-watch-api.bee46230.workers.dev}"
 
 fail() { printf 'FAIL: %s\n' "$1" >&2; exit 1; }

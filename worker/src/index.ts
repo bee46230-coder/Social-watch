@@ -84,6 +84,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});}
  const user=await userFor(req,env);
+ if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);return handleIntelligence(req,env,user,allowed);}
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);

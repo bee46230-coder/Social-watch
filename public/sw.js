@@ -1,5 +1,5 @@
 const CACHE = "social-watch-shell-v5";
-const SHELL = ["/", "/app.html", "/manifest.webmanifest"];
+const SHELL = ["/", "/app", "/manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
   self.skipWaiting();

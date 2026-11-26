@@ -3,53 +3,102 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#080d16">
-<meta name="description" content="A source-first research workspace for documenting publicly available information, dates, and evidence.">
-<title>Public-source investigations | Social Watch</title>
+<meta name="description" content="Compare two public profiles, research public interactions across supported platforms, and organize source-linked evidence into a careful timeline.">
+<link rel="canonical" href="https://www.socialwatch.net/investigations.html">
+<title>Public Profile & Interaction Research | Social Watch</title>
 <style>
-:root{color-scheme:dark;--bg:#080d16;--panel:#101a29;--line:#263951;--muted:#9aabc0;--text:#edf4ff;--cyan:#72dce8;--blue:#91a8ff;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -20%,#1a3552 0,transparent 42%),var(--bg);color:var(--text);min-height:100vh}.wrap{max-width:980px;margin:auto;padding:28px 20px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:54px}.brand{display:flex;gap:11px;align-items:center;font-weight:800;letter-spacing:.5px}.mark{width:38px;height:38px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--blue));display:grid;place-items:center;color:#07111e;font-size:20px}.top a,.back{color:var(--cyan);text-decoration:none;font-size:13px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800}h1{font-size:clamp(32px,6vw,52px);line-height:1.05;letter-spacing:-1.8px;margin:12px 0 16px}.lead{max-width:700px;color:#b9c8da;line-height:1.7;font-size:16px}.panel{background:linear-gradient(145deg,#142238,#0e1928);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:28px;box-shadow:0 18px 55px #0003}.panel h2{font-size:18px;margin:0 0 8px}.muted{color:var(--muted);font-size:13px;line-height:1.6}.field{display:block;width:100%;background:#091321;border:1px solid #354b65;color:var(--text);padding:14px;border-radius:11px;font:inherit;margin:10px 0 15px}.btn{border:0;border-radius:11px;padding:12px 16px;background:linear-gradient(110deg,var(--cyan),var(--blue));color:#07111e;font-weight:800;cursor:pointer}.btn.secondary{background:#1a2b40;color:var(--text);border:1px solid var(--line)}.checks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:18px 0}.check{background:#0c1725;border:1px solid var(--line);padding:14px;border-radius:12px}.check b{display:block;font-size:13px;margin-bottom:5px}.check span{color:var(--muted);font-size:12px;line-height:1.5}.warning{border-left:3px solid #d6a85e;background:#241e15;padding:14px 16px;border-radius:8px;color:#ead8b7;font-size:13px;line-height:1.6;margin-top:18px}.results{display:grid;gap:10px;margin-top:16px}.results a{display:block;color:var(--cyan);padding:13px;border:1px solid var(--line);border-radius:11px;text-decoration:none;background:#0b1624}.results a:hover{border-color:var(--cyan)}footer{border-top:1px solid var(--line);margin-top:44px;padding-top:18px;color:var(--muted);font-size:12px} @media(max-width:620px){.wrap{padding:20px 14px 50px}.top{margin-bottom:38px}.panel{padding:17px}.checks{grid-template-columns:1fr}}
-</style>
-</head>
+:root{color-scheme:dark;--bg:#080d16;--panel:#101a29;--panel2:#142238;--line:#263951;--muted:#9aabc0;--text:#edf4ff;--cyan:#72dce8;--blue:#91a8ff;--green:#80ddb0;--gold:#f1c477;font-family:Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 78% -20%,#1a3552 0,transparent 42%),var(--bg);color:var(--text);min-height:100vh}.wrap{max-width:1080px;margin:auto;padding:25px 20px 70px}.top{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:48px}.brand{display:flex;gap:11px;align-items:center;font-weight:850;letter-spacing:.5px}.mark{width:39px;height:39px;border-radius:12px;background:linear-gradient(135deg,var(--cyan),var(--blue));display:grid;place-items:center;color:#07111e;font-size:20px}.top a,.back{color:var(--cyan);text-decoration:none;font-size:13px}.eyebrow{color:var(--cyan);font-size:11px;letter-spacing:1.6px;text-transform:uppercase;font-weight:800}h1{font-size:clamp(34px,6vw,55px);line-height:1.04;letter-spacing:-1.8px;margin:12px 0 16px}.lead{max-width:760px;color:#b9c8da;line-height:1.7;font-size:16px}.panel{background:linear-gradient(145deg,#142238,#0e1928);border:1px solid var(--line);border-radius:20px;padding:24px;margin-top:25px;box-shadow:0 18px 55px #0003}.panel h2{font-size:19px;margin:0 0 7px}.muted{color:var(--muted);font-size:13px;line-height:1.6}.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:20px 0 4px}.tab{border:1px solid var(--line);background:#0c1725;color:#bdcadd;border-radius:10px;padding:10px 14px;font-weight:750;font-size:12px;cursor:pointer}.tab[aria-selected=true]{background:#1b3a50;border-color:#4b8795;color:#e8fcff}.mode{display:none}.mode.active{display:block}.fields{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px}.fieldwrap{min-width:0}.fieldwrap label{display:block;color:#c3d1e3;font-size:12px;font-weight:700;margin-bottom:7px}.field{display:block;width:100%;background:#091321;border:1px solid #354b65;color:var(--text);padding:13px;border-radius:11px;font:inherit;min-width:0}.field:focus{outline:2px solid #72dce866;border-color:var(--cyan)}.full{grid-column:1/-1}.btn{border:0;border-radius:11px;padding:12px 17px;background:linear-gradient(110deg,var(--cyan),var(--blue));color:#07111e;font-weight:850;cursor:pointer;font-size:13px}.btn.secondary{background:#1a2b40;color:var(--text);border:1px solid var(--line)}.btn:focus-visible,.tab:focus-visible{outline:3px solid var(--cyan);outline-offset:3px}.platforms{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;margin:17px 0}.platform{display:flex;align-items:center;gap:8px;background:#0b1725;border:1px solid var(--line);padding:10px;border-radius:10px;font-size:12px;color:#d4e0ef}.platform input{accent-color:#72dce8}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px}.warning{border-left:3px solid var(--gold);background:#241e15;padding:13px 15px;border-radius:8px;color:#ead8b7;font-size:12px;line-height:1.65;margin-top:17px}.results{display:grid;gap:9px;margin-top:16px}.results a{display:flex;justify-content:space-between;gap:14px;align-items:center;color:var(--cyan);padding:13px 14px;border:1px solid var(--line);border-radius:11px;text-decoration:none;background:#0b1624;font-size:13px}.results a:hover{border-color:var(--cyan)}.results small{color:var(--muted);font-size:11px}.emptyhint{padding:15px;border:1px dashed #344961;border-radius:11px;color:var(--muted);font-size:12px;margin-top:15px}.timelineform{display:grid;grid-template-columns:180px 1fr;gap:12px;margin-top:16px}.timelineform .wide{grid-column:1/-1}.entries{display:grid;gap:9px;margin-top:15px}.entry{border:1px solid var(--line);background:#0b1725;border-radius:11px;padding:13px}.entry b{font-size:12px}.entry p{font-size:12px;color:#bdcadd;margin:5px 0}.entry a{font-size:11px;color:var(--cyan);overflow-wrap:anywhere}.twocol{display:grid;grid-template-columns:1fr 1fr;gap:14px}.mini{border:1px solid var(--line);background:#0b1725;padding:16px;border-radius:13px}.mini b{display:block;font-size:13px;margin-bottom:6px}.mini span{font-size:12px;color:var(--muted);line-height:1.55}footer{border-top:1px solid var(--line);margin-top:42px;padding-top:18px;color:var(--muted);font-size:12px}@media(max-width:650px){.wrap{padding:20px 14px 50px}.top{margin-bottom:35px}.panel{padding:17px}.fields,.twocol{grid-template-columns:1fr}.platforms{grid-template-columns:repeat(2,1fr)}.timelineform{grid-template-columns:1fr}.full,.timelineform .wide{grid-column:auto}}
+</style></head>
 <body><main class="wrap">
-<header class="top"><div class="brand"><div class="mark">S</div><span>SOCIAL WATCH</span></div><a href="/app.html">Workspace →</a></header>
-<div class="eyebrow">Source-first research</div>
-<h1>Build a timeline.<br>Keep the evidence.</h1>
-<p class="lead">A research launchpad for documenting information that people and organizations have intentionally made public: published statements, public appearances, interviews, events, collaborations, and source-linked timelines.</p>
+<header class="top"><div class="brand"><div class="mark">S</div><span>SOCIAL WATCH</span></div><a href="/">Home</a></header>
+<div class="eyebrow">Public-source research workspace</div>
+<h1>See the public trail.<br>Keep every source.</h1>
+<p class="lead">Research one public profile or compare two public profiles. Explore publicly indexed posts, mentions, replies, tagged appearances, shared events, and collaborations—then organize what you actually find into a dated evidence timeline.</p>
 <section class="panel">
-<h2>Start a public-interest research search</h2>
-<p class="muted">Use this for public figures, public officials, organizations, public-facing creators, or a subject who has explicitly authorized the research. This page opens searches on external search engines; it does not claim to access private accounts or retrieve hidden platform data.</p>
-<label for="subject" class="muted">Public name, organization, or public username</label>
-<input id="subject" class="field" maxlength="120" placeholder="e.g. organization name or public account">
-<button class="btn" id="search">Create public-source searches</button>
-<div id="results" class="results" aria-live="polite"></div>
-<div class="warning"><b>Privacy boundary:</b> Social Watch does not perform facial recognition to identify a private person, uncover hidden dating profiles, search private accounts, or expose private phone numbers and email addresses. It does not bypass logins, privacy settings, or platform restrictions.</div>
+<h2>Choose your investigation</h2><p class="muted">Searches open in external search services. Social Watch does not currently have direct data feeds from social networks, so results must be checked at their original source.</p>
+<div class="tabs" role="tablist" aria-label="Investigation type">
+<button class="tab" role="tab" aria-selected="true" data-tab="compare">Compare two profiles</button>
+<button class="tab" role="tab" aria-selected="false" data-tab="single">Research one profile</button>
+</div>
+<div class="mode active" id="compare" role="tabpanel">
+<div class="fields">
+<div class="fieldwrap"><label for="personA">Public profile A — name or username</label><input class="field" id="personA" maxlength="120" placeholder="@public_account_A"></div>
+<div class="fieldwrap"><label for="personB">Public profile B — name or username</label><input class="field" id="personB" maxlength="120" placeholder="@public_account_B"></div>
+<div class="fieldwrap full"><label for="platform">Where should we look?</label>
+<div class="platforms">
+<label class="platform"><input type="checkbox" name="platform" value="instagram" checked> Instagram</label>
+<label class="platform"><input type="checkbox" name="platform" value="facebook" checked> Facebook</label>
+<label class="platform"><input type="checkbox" name="platform" value="x" checked> X</label>
+<label class="platform"><input type="checkbox" name="platform" value="tiktok" checked> TikTok</label>
+<label class="platform"><input type="checkbox" name="platform" value="reddit" checked> Reddit</label>
+<label class="platform"><input type="checkbox" name="platform" value="youtube" checked> YouTube</label>
+<label class="platform"><input type="checkbox" name="platform" value="linkedin" checked> LinkedIn</label>
+<label class="platform"><input type="checkbox" name="platform" value="web" checked> Public web</label>
+</div></div>
+</div>
+<div class="actions"><button class="btn" id="compareSearch">Build interaction searches ↗</button><button class="btn secondary" id="clearCompare">Clear</button></div>
+<div id="compareResults" class="results" aria-live="polite"></div>
+<div class="warning"><b>How to interpret findings:</b> a public reply, mention, comment, or co-appearance can document a specific interaction. A shared event or photo alone does not prove friendship, romance, or how long two people have known each other. No result does not prove that no interaction occurred.</div>
+</div>
+<div class="mode" id="single" role="tabpanel">
+<div class="fields"><div class="fieldwrap full"><label for="subject">Public name, organization, or username</label><input class="field" id="subject" maxlength="120" placeholder="Enter a public-facing name or @username"></div></div>
+<div class="actions"><button class="btn" id="singleSearch">Create public-source searches ↗</button></div>
+<div id="singleResults" class="results" aria-live="polite"></div>
+</div>
 </section>
 <section class="panel">
-<h2>What a responsible evidence record contains</h2>
-<div class="checks">
-<div class="check"><b>Original source</b><span>Link to the page, post, interview, event listing, or public document.</span></div>
-<div class="check"><b>Date and context</b><span>Record when the source was published and when the described event occurred, if known.</span></div>
-<div class="check"><b>Observable fact</b><span>Describe only what the source directly shows or says.</span></div>
-<div class="check"><b>Confidence and limits</b><span>Separate verified details from interpretation, ambiguity, and missing context.</span></div>
+<h2>Build a dated evidence timeline</h2>
+<p class="muted">Add records only after checking the original public source. This working list stays in this browser tab and is not uploaded to Social Watch.</p>
+<div class="timelineform">
+<div class="fieldwrap"><label for="eventDate">Date observed / published</label><input class="field" type="date" id="eventDate"></div>
+<div class="fieldwrap"><label for="eventType">Evidence type</label><select class="field" id="eventType"><option>Public reply or comment</option><option>Public mention or tag</option><option>Shared public photo or event</option><option>Public collaboration</option><option>Other public record</option></select></div>
+<div class="fieldwrap wide"><label for="eventNote">What does the source directly show?</label><input class="field" id="eventNote" maxlength="300" placeholder="Describe the observable interaction without guessing intent"></div>
+<div class="fieldwrap wide"><label for="eventUrl">Original public source URL</label><input class="field" id="eventUrl" type="url" placeholder="https://..."></div>
+<div class="wide actions"><button class="btn" id="addEvidence">Add to timeline</button><button class="btn secondary" id="copyTimeline">Copy timeline</button><button class="btn secondary" id="clearTimeline">Clear timeline</button></div>
 </div>
-<p class="muted">A photograph at the same event can document co-appearance; by itself, it does not establish friendship, romance, or the duration of a relationship. Search results can be incomplete or misleading, so verify each item against its original source.</p>
+<div id="timeline" class="entries" aria-live="polite"><div class="emptyhint">No evidence records added yet. Add a dated source above to start the timeline.</div></div>
+</section>
+<section class="panel">
+<h2>What this workspace can—and cannot—establish</h2>
+<div class="twocol">
+<div class="mini"><b>Useful public evidence</b><span>Public comments, replies, mentions, tagged appearances, public event listings, interviews, published collaborations, and source-linked dates.</span></div>
+<div class="mini"><b>Not proof by itself</b><span>Shared followers, algorithmic recommendations, co-location, a single group photo, search-result snippets, or the absence of indexed results.</span></div>
+<div class="mini"><b>Provider coverage</b><span>Search coverage varies by platform, account visibility, indexing, and date. Some platforms do not expose complete interaction history to third parties.</span></div>
+<div class="mini"><b>Private services</b><span>Private dating apps and restricted profiles are not searchable through this page. Any future connection requires a legitimate provider integration and authorization.</span></div>
+</div>
 </section>
 <footer>© 2026 Social Watch · <a class="back" href="/privacy.html">Privacy</a> · <a class="back" href="/terms.html">Terms</a> · <a class="back" href="/contact.html">Contact</a></footer>
 </main>
 <script>
-const input=document.getElementById('subject'),out=document.getElementById('results');
-document.getElementById('search').addEventListener('click',()=>{
- const subject=input.value.trim();out.replaceChildren();
- if(!subject){input.focus();return}
- const q=encodeURIComponent('"'+subject+'"');
- const searches=[
-  ['Public web pages', 'https://www.google.com/search?q='+q],
-  ['News and interviews', 'https://www.google.com/search?q='+q+'+news+OR+interview'],
-  ['Public events and appearances', 'https://www.google.com/search?q='+q+'+event+OR+appearance'],
-  ['Public collaborations and projects', 'https://www.google.com/search?q='+q+'+collaboration+OR+project'],
-  ['Public image results', 'https://www.google.com/search?tbm=isch&q='+q]
- ];
- for(const [label,url] of searches){const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Search: '+label+' ↗';out.appendChild(a)}
+const $=id=>document.getElementById(id);
+document.querySelectorAll('[data-tab]').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',String(b===btn)));document.querySelectorAll('.mode').forEach(m=>m.classList.toggle('active',m.id===btn.dataset.tab));}));
+const enc=s=>encodeURIComponent(s.trim());
+const addLink=(container,label,url,detail)=>{const a=document.createElement('a');a.href=url;a.target='_blank';a.rel='noopener noreferrer';const left=document.createElement('span');left.textContent=label;const right=document.createElement('small');right.textContent=detail||'Opens external search ↗';a.append(left,right);container.append(a)};
+const platformInfo={instagram:['Instagram','site:instagram.com'],facebook:['Facebook','site:facebook.com'],x:['X','site:x.com OR site:twitter.com'],tiktok:['TikTok','site:tiktok.com'],reddit:['Reddit','site:reddit.com'],youtube:['YouTube','site:youtube.com'],linkedin:['LinkedIn','site:linkedin.com'],web:['Public web','']};
+$('compareSearch').addEventListener('click',()=>{
+ const a=$('personA').value.trim(),b=$('personB').value.trim(),out=$('compareResults');out.replaceChildren();
+ if(!a||!b){out.textContent='Enter both public profile names or usernames to compare.';return}
+ if(a.toLowerCase()===b.toLowerCase()){out.textContent='Enter two different public profiles.';return}
+ const pair='"'+a+'" "'+b+'"',terms=['interaction OR replied OR comment OR mentioned','tagged OR tagged in OR photograph OR event','collaboration OR appeared together OR interview','"'+a+'" "'+b+'"'];
+ const selected=[...document.querySelectorAll('input[name="platform"]:checked')].map(x=>x.value);
+ if(!selected.length){out.textContent='Choose at least one platform.';return}
+ selected.forEach(key=>{const [label,domain]=platformInfo[key];const query=(domain?domain+' ':'')+pair+' (comment OR reply OR mention OR tagged OR together)';addLink(out,label+' — look for direct interactions','https://www.google.com/search?q='+enc(query),'Search indexed public pages');});
+ addLink(out,'Cross-platform interaction search','https://www.google.com/search?q='+enc(pair+' (replied OR commented OR mentioned OR tagged)'),'Search across indexed public web');
+ addLink(out,'News, interviews & public appearances','https://www.google.com/search?q='+enc(pair+' (interview OR event OR appearance OR collaboration)'),'Look for dated co-appearances');
+ addLink(out,'Public image results','https://www.google.com/search?tbm=isch&q='+enc(pair),'Image search; verify original context');
 });
-</script>
-</body></html>
+$('clearCompare').addEventListener('click',()=>{$('personA').value='';$('personB').value='';$('compareResults').replaceChildren();});
+$('singleSearch').addEventListener('click',()=>{
+ const s=$('subject').value.trim(),out=$('singleResults');out.replaceChildren();if(!s){out.textContent='Enter a public-facing name or username.';return}
+ const q='"'+s+'"';
+ [['Public web pages','https://www.google.com/search?q='+enc(q)],['News and interviews','https://www.google.com/search?q='+enc(q+' news OR interview')],['Public events and appearances','https://www.google.com/search?q='+enc(q+' event OR appearance')],['Public collaborations','https://www.google.com/search?q='+enc(q+' collaboration OR project')],['Public image results','https://www.google.com/search?tbm=isch&q='+enc(q)]].forEach(([l,u])=>addLink(out,l,u));
+});
+let evidence=[];
+function render(){const box=$('timeline');box.replaceChildren();if(!evidence.length){const d=document.createElement('div');d.className='emptyhint';d.textContent='No evidence records added yet. Add a dated source above to start the timeline.';box.append(d);return}
+ evidence.sort((a,b)=>a.date.localeCompare(b.date));evidence.forEach(e=>{const d=document.createElement('article');d.className='entry';const title=document.createElement('b');title.textContent=e.date+' · '+e.type;const p=document.createElement('p');p.textContent=e.note;const a=document.createElement('a');a.href=e.url;a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open original source ↗';d.append(title,p,a);box.append(d)});
+}
+$('addEvidence').addEventListener('click',()=>{const date=$('eventDate').value,type=$('eventType').value,note=$('eventNote').value.trim(),url=$('eventUrl').value.trim();if(!date||!note||!url){alert('Add a date, an evidence note, and the original source URL.');return}try{const u=new URL(url);if(u.protocol!=='https:')throw new Error();}catch{alert('Enter a valid HTTPS source URL.');return}evidence.push({date,type,note,url});$('eventNote').value='';$('eventUrl').value='';render();});
+$('copyTimeline').addEventListener('click',async()=>{if(!evidence.length){alert('There are no timeline records to copy yet.');return}const text=evidence.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>e.date+' | '+e.type+'\n'+e.note+'\n'+e.url).join('\n\n');try{await navigator.clipboard.writeText(text);alert('Timeline copied.')}catch{alert(text)}});
+$('clearTimeline').addEventListener('click',()=>{evidence=[];render();});
+</script></body></html>

@@ -18,11 +18,26 @@ jobs:
       - name: Verify live Monetag installation
         run: |
           html="$(curl --fail --silent --show-error --location https://www.socialwatch.net/)"
-          printf '%s' "$html" | grep -Fq "https://nap5k.com/tag.min.js"
-          printf '%s' "$html" | grep -Fq "12358439"
+          if ! printf '%s' "$html" | grep -Fq "https://nap5k.com/tag.min.js"; then
+            echo "FAIL: Monetag script URL missing from live homepage"
+            printf '%s' "$html" | grep -Eo '<script[^>]*>|nap5k[^<]*' | head -20 || true
+            exit 1
+          fi
+          if ! printf '%s' "$html" | grep -Fq "12358439"; then
+            echo "FAIL: ad zone 12358439 missing from live homepage"
+            exit 1
+          fi
           sw="$(curl --fail --silent --show-error --location https://www.socialwatch.net/sw.js)"
-          printf '%s' "$sw" | grep -Fq '"zoneId": 12358293'
-          printf '%s' "$sw" | grep -Fq 'service-worker.min.js?r=sw'
+          if ! printf '%s' "$sw" | grep -Fq '"zoneId": 12358293'; then
+            echo "FAIL: Monetag verification zone missing from /sw.js"
+            printf '%s\n' "$sw"
+            exit 1
+          fi
+          if ! printf '%s' "$sw" | grep -Fq 'service-worker.min.js?r=sw'; then
+            echo "FAIL: Monetag verification import missing from /sw.js"
+            printf '%s\n' "$sw"
+            exit 1
+          fi
           echo "Live Monetag ad tag and verification service worker are present."
 
       - name: Check public information and AdSense publisher file

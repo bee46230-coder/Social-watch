@@ -54,7 +54,7 @@ document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",(
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}
 
-const API="https://social-watch-api.bee46230.workers.dev/api";
+const API="/api";
 const authModal=document.getElementById("authModal"),authMessage=document.getElementById("authMessage");
 let signedInUser=null;\nlet emailAuthEnabled=false;
 function authOpen(){if(!emailAuthEnabled){showToast("Email sign-in is still being configured. Device-only reminders are available.");return;}authModal.style.display="grid";authMessage.textContent="";document.getElementById("authEmail").focus();}

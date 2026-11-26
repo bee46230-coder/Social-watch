@@ -5,6 +5,21 @@ function decodeBase64(value) {
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
 }
+
+const MONETAG_TAG = "<script>(function(s){s.dataset.zone='12358439',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>";
+
+async function injectMonetagTag(response) {
+  const contentType = response.headers.get("Content-Type") || "";
+  if (!response.body || !contentType.toLowerCase().includes("text/html")) return response;
+  const html = await response.text();
+  const updatedHtml = html.replace(/<head\\b[^>]*>/i, match => match + MONETAG_TAG);
+  if (updatedHtml === html) return new Response(html, response);
+  return new Response(updatedHtml, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers
+  });
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -31,9 +46,9 @@ export default {
           "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
         };
         if (url.pathname === "/app.html" || url.pathname === "/app") headers["X-Robots-Tag"] = "noindex, follow";
-        return new Response(request.method === "HEAD" ? null : decodeBase64(page.body), { status: 200, headers });
+        return injectMonetagTag(new Response(request.method === "HEAD" ? null : decodeBase64(page.body), { status: 200, headers }));
       }
     }
-    return env.ASSETS.fetch(request);
+    return injectMonetagTag(await env.ASSETS.fetch(request));
   }
 };

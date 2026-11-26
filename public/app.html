@@ -58,7 +58,7 @@ const API="/api";
 const authModal=document.getElementById("authModal"),authMessage=document.getElementById("authMessage");
 let signedInUser=null;
 let emailAuthEnabled=false;
-function authOpen(){if(!emailAuthEnabled){showToast("Email sign-in is still being configured. Device-only reminders are available.");return;}authModal.style.display="grid";authMessage.textContent="";document.getElementById("authEmail").focus();}
+function authOpen(){authModal.style.display="grid";document.getElementById("codeStep").style.display="block";authMessage.textContent="Enter the six-digit code already sent to your email. You can request another code below if needed.";const email=document.getElementById("authEmail");if(!email.value)email.value="bee46230@gmail.com";document.getElementById("authCode").focus();}
 function authClose(){authModal.style.display="none";}
 document.getElementById("accountBtn").addEventListener("click",()=>signedInUser?logout():authOpen());
 document.getElementById("closeAuth").addEventListener("click",authClose);

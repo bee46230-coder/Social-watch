@@ -15,19 +15,34 @@ jobs:
       - name: Check public site
         run: curl --fail --silent --show-error --output /dev/null https://www.socialwatch.net/
 
-      - name: Check API health through the website
+      - name: Check API health
         run: |
           python - <<'PY'
           import json, urllib.request
           url = "https://social-watch-api.bee46230.workers.dev/api/health"
-          req = urllib.request.Request(url, headers={"Origin": "https://www.socialwatch.net"})
-          with urllib.request.urlopen(req, timeout=20) as response:
+          with urllib.request.urlopen(url, timeout=20) as response:
               data = json.load(response)
               assert data.get("ok") is True, data
               assert data.get("database") == "connected", data
               assert data.get("email_auth_configured") is True, data
-              assert response.headers.get("access-control-allow-origin") == "https://www.socialwatch.net"
-              print("Health OK; database connected; email auth configured; CORS OK.")
+              assert data.get("billing_enabled") is False, data
+              assert data.get("social_integrations_enabled") is False, data
+              print("Health OK; database and email auth configured; free mode confirmed.")
+
+      - name: Check API CORS preflight
+        run: |
+          python - <<'PY'
+          import urllib.request
+          url = "https://social-watch-api.bee46230.workers.dev/api/health"
+          req = urllib.request.Request(url, method="OPTIONS", headers={
+              "Origin": "https://socialwatch.net",
+              "Access-Control-Request-Method": "POST",
+              "Access-Control-Request-Headers": "content-type",
+          })
+          with urllib.request.urlopen(req, timeout=20) as response:
+              assert response.status == 204, response.status
+              assert response.headers.get("access-control-allow-origin") == "https://socialwatch.net"
+              print("CORS preflight OK.")
 
       - name: Verify sign-in POST reaches API and validates input
         run: |

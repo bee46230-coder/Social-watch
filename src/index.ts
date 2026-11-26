@@ -11,6 +11,15 @@ export default {
     if (url.hostname === "socialwatch.net") {
       return Response.redirect("https://www.socialwatch.net" + url.pathname + url.search, 308);
     }
+    // Forward API traffic to the dedicated API Worker. Keep the public site origin
+    // so browser cookies and same-origin requests work on www.socialwatch.net.
+    if (url.pathname.startsWith("/api/")) {
+      const apiUrl = new URL(request.url);
+      apiUrl.hostname = "social-watch-api.bee46230.workers.dev";
+      apiUrl.protocol = "https:";
+      apiUrl.port = "";
+      return fetch(new Request(apiUrl.toString(), request));
+    }
     if (request.method === "GET" || request.method === "HEAD") {
       const page = PAGES[url.pathname];
       if (page) {

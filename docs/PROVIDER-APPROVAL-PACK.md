@@ -30,7 +30,7 @@ Users will see the provider name and source link for every returned item. Social
 - Public API pricing and access information: https://developer.x.com/
 - Proposed initial use: read/search public posts and retrieve public post metadata, only within the account's purchased/approved API allowance and permitted search window.
 - Minimum scope: public post read/search endpoints; do not request write, DM, follower, or account-management scopes for the initial release.
-- Feasibility: strongest first candidate for public post/reply/mention discovery. API access is metered; the current official pricing page lists Posts: Read at $0.005 per resource fetched. Recheck price and endpoint availability in the console before enabling usage.
+- Feasibility: strongest first candidate for public post/reply/mention discovery. Official X documentation distinguishes recent search (last 7 days, available to all developers) from full-archive search (available to pay-per-use and Enterprise customers). API access is metered; the current official pricing page lists Posts: Read at $0.005 per resource fetched. Recheck price, search window, and endpoint availability in the console before enabling usage. A recent-search-only integration cannot establish older interaction history.
 - Review statement: Social Watch links to original public posts and shows the author, timestamp, text, and interaction type only where the endpoint and policy permit it. Users must not treat an absence of returned posts as proof that no interaction occurred.
 - Owner gate: owner must sign in, accept current developer terms, create the project/app, select/pay for any needed credit balance, and securely supply the app credentials through Cloudflare secrets. Never send secrets in chat or commit them to Git.
 
@@ -42,7 +42,7 @@ Users will see the provider name and source link for every returned item. Social
 - Developer policies: https://developers.google.com/youtube/terms/developer-policies
 - Proposed initial use: search public videos and retrieve public comments/comment threads for videos the user identifies, then filter/organize visible author interactions where API response fields support it.
 - Minimum scope: public Data API requests using an API key; OAuth scopes only if a later feature explicitly accesses the consenting account owner's own private/user-specific data.
-- Feasibility: viable for public videos and comment threads, but not a universal search engine for all comments across all YouTube videos. Default quota applies; quota extensions require a compliance audit. YouTube requires a clear use case and restricts storage, display, and use of API data.
+- Feasibility: public video search and video comment threads are available within the API's documented limits, but this is not a universal search engine for all comments across all YouTube videos. The current CommentThreads documentation says retrieving comment threads for a YouTube post (as distinct from a video) is in a pilot limited to selected launch partners; do not build or promise post-comment retrieval unless Google grants that access. Default quota applies; quota extensions require a compliance audit. YouTube requires a clear use case and restricts storage, display, and use of API data.
 - Owner gate: owner creates/selects the Cloud project, enables YouTube Data API v3, configures billing if Google requires it, creates a restricted API key, and completes any audit/verification form. Credentials go only into Cloudflare secrets.
 
 ### Meta — Facebook and Instagram

@@ -2,7 +2,7 @@
   "name": "Social Watch",
   "short_name": "Social Watch",
   "description": "A consent-first workspace preview with privacy resources and device-only reminders.",
-  "start_url": "/app.html",
+  "start_url": "/app",
   "display": "standalone",
   "background_color": "#080d16",
   "theme_color": "#0b1220",

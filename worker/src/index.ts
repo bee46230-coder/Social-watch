@@ -77,7 +77,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
- if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && origin!==env.APP_ORIGIN)return json({error:"origin_not_allowed"},403);
+ if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && origin!==env.APP_ORIGIN && origin!=="https://socialwatch.net")return json({error:"origin_not_allowed"},403);
  if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:false},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed);

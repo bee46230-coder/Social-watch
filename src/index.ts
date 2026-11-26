@@ -35,6 +35,9 @@ export default {
       apiUrl.port = "";
       return fetch(new Request(apiUrl.toString(), request));
     }
+    if ((url.pathname === "/app.html" || url.pathname === "/app") && (request.method === "GET" || request.method === "HEAD")) {
+      return injectMonetagTag(await env.ASSETS.fetch(request));
+    }
     if (request.method === "GET" || request.method === "HEAD") {
       const page = PAGES[url.pathname];
       if (page) {

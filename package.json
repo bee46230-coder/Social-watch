@@ -1,0 +1,11 @@
+{
+  "name": "social-watch",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "echo 'No separate build step; Wrangler bundles the Worker and static assets during deploy.'"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

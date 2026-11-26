@@ -12,7 +12,7 @@ async function injectMonetagTag(response) {
   const contentType = response.headers.get("Content-Type") || "";
   if (!response.body || !contentType.toLowerCase().includes("text/html")) return response;
   const html = await response.text();
-  const updatedHtml = html.replace(/<head\\b[^>]*>/i, match => match + MONETAG_TAG);
+  const updatedHtml = html.replace(/<head\b[^>]*>/i, match => match + MONETAG_TAG);
   if (updatedHtml === html) return new Response(html, response);
   return new Response(updatedHtml, {
     status: response.status,

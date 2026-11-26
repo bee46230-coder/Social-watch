@@ -15,6 +15,16 @@ jobs:
       - name: Check public homepage
         run: curl --fail --silent --show-error --location --output /dev/null https://www.socialwatch.net/
 
+      - name: Verify live Monetag installation
+        run: |
+          html="$(curl --fail --silent --show-error --location https://www.socialwatch.net/)"
+          printf '%s' "$html" | grep -Fq "https://nap5k.com/tag.min.js"
+          printf '%s' "$html" | grep -Fq "12358439"
+          sw="$(curl --fail --silent --show-error --location https://www.socialwatch.net/sw.js)"
+          printf '%s' "$sw" | grep -Fq '"zoneId": 12358293'
+          printf '%s' "$sw" | grep -Fq 'service-worker.min.js?r=sw'
+          echo "Live Monetag ad tag and verification service worker are present."
+
       - name: Check public information and AdSense publisher file
         run: |
           for page in guide.html about.html privacy.html terms.html contact.html investigations.html ads.txt; do

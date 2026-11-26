@@ -1,6 +1,6 @@
 # Social Watch deployment
 
-The frontend and API are separate Cloudflare Workers. The public frontend is served from `https://socialwatch.net`; the API is served from `https://social-watch-api.bee46230.workers.dev`. The API's `APP_ORIGIN` must match the public frontend origin (currently `https://socialwatch.net`) so credentialed CORS and browser sign-in work.
+The frontend and API are separate Cloudflare Workers. The public frontend is served from `https://www.socialwatch.net`; the API is served from `https://social-watch-api.bee46230.workers.dev`. The API's `APP_ORIGIN` must match the public frontend origin (currently `https://www.socialwatch.net`) so credentialed CORS and browser sign-in work. The sitemap and AdSense property use the `www` hostname.
 
 ## 1. Apply database migrations
 

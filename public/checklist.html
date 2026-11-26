@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1220">
+<meta name="description" content="Use this free, browser-based checklist to create a clear agreement for voluntary, consent-first social information sharing.">
+<meta name="robots" content="index,follow"><link rel="canonical" href="https://www.socialwatch.net/checklist.html">
+<title>Consent-First Sharing Plan Checklist | Social Watch</title>
+<style>
+:root{color-scheme:dark;--bg:#08111f;--panel:#101d30;--line:#263a55;--text:#f1f6ff;--muted:#a8b8cd;--cyan:#75dce8;--blue:#93a8ff;font-family:system-ui,sans-serif}*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 80% -10%,#1a3b59 0,transparent 38%),var(--bg);color:var(--text);font:16px/1.7 system-ui,sans-serif}a{color:var(--cyan)}.wrap{width:min(900px,calc(100% - 32px));margin:auto}header{padding:22px 0;border-bottom:1px solid #ffffff20}nav{display:flex;gap:16px;flex-wrap:wrap}nav a{text-decoration:none;font-size:13px}main{padding:42px 0 70px}h1{font-size:clamp(30px,5vw,48px);line-height:1.1;letter-spacing:-.04em;margin:10px 0 15px}h2{font-size:19px;margin:0 0 12px}.muted{color:var(--muted)}.panel{background:linear-gradient(145deg,#13243a,#0d192a);border:1px solid var(--line);border-radius:18px;padding:22px;margin:20px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.field{display:grid;gap:6px}.field.full{grid-column:1/-1}label,.legend{font-weight:750;font-size:13px}.hint{font-size:12px;color:var(--muted)}input,select,textarea{width:100%;font:inherit;color:var(--text);background:#091522;border:1px solid #38516c;border-radius:10px;padding:11px}input:focus,select:focus,textarea:focus,button:focus-visible,a:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}.choices{display:grid;gap:10px;margin-top:10px}.choice{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:#d6e2f0}.choice input{width:auto;margin-top:4px;accent-color:#75dce8}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:1px solid #3a526f;background:#14243a;color:var(--text);border-radius:11px;padding:12px 16px;font-weight:800;cursor:pointer}.btn.primary{background:linear-gradient(110deg,var(--cyan),#a8b8ff);color:#081522;border:0}.output{white-space:pre-wrap;background:#091522;border:1px solid #38516c;border-radius:12px;padding:18px;min-height:130px;color:#e7f0fb;font-size:13px}.note{border-left:3px solid var(--cyan);padding:12px 15px;background:#11273a;color:#c8d9e9;border-radius:0 10px 10px 0;font-size:13px}footer{border-top:1px solid #ffffff20;padding:24px 0 40px;color:var(--muted);font-size:12px}@media(max-width:600px){.grid{grid-template-columns:1fr}.field.full{grid-column:auto}.panel{padding:17px}}
+@media print{body{background:#fff;color:#111}.no-print,header,footer{display:none!important}.panel{background:#fff;border:1px solid #bbb;color:#111;break-inside:avoid}.muted,.hint,.choice{color:#333}.output{background:#fff;color:#111;border:1px solid #aaa}.note{background:#f2f7fa;color:#111}}
+</style></head><body>
+<header><div class="wrap"><nav aria-label="Main navigation"><a href="/">Social Watch</a><a href="/guide.html">Practical guide</a><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/app.html">Workspace preview</a></nav></div></header>
+<main class="wrap">
+<div class="muted">Free browser-based tool · No account required</div>
+<h1>Create a clear sharing plan</h1>
+<p class="muted">Use this checklist to make a voluntary agreement about a specific kind of social information. A good plan explains the purpose, the people involved, the exact scope, how long information is kept, and how anyone can stop sharing.</p>
+<div class="note"><strong>Privacy:</strong> Your entries are processed in this browser only. This page does not send the plan to Social Watch or store it on our servers. Do not enter passwords, login codes, private messages, or sensitive personal information.</div>
+<form id="planForm">
+<section class="panel">
+<h2>1. Define the purpose</h2>
+<div class="grid">
+<div class="field full"><label for="purpose">What is the specific purpose?</label><textarea id="purpose" rows="3" maxlength="500" required placeholder="Example: Agree on which public posts we want to discuss together."></textarea><span class="hint">Keep it narrow, understandable, and voluntary.</span></div>
+<div class="field"><label for="people">Who is participating? (optional)</label><input id="people" maxlength="160" placeholder="Names or roles"></div>
+<div class="field"><label for="reviewDate">When will you review this plan?</label><input id="reviewDate" type="date" required></div>
+</div>
+</section>
+<section class="panel">
+<h2>2. Choose what may be shared</h2>
+<p class="muted" style="font-size:13px;margin-top:0">Select only categories every participant understands and freely agrees to share.</p>
+<div class="choices">
+<label class="choice"><input type="checkbox" name="scope" value="Links to specific public posts">Links to specific public posts</label>
+<label class="choice"><input type="checkbox" name="scope" value="Specific information already visible to the public">Specific information already visible to the public</label>
+<label class="choice"><input type="checkbox" name="scope" value="Notes or reminders voluntarily entered by a participant">Notes or reminders voluntarily entered by a participant</label>
+<label class="choice"><input type="checkbox" name="scope" value="A source and timestamp for an agreed observation">A source and timestamp for an agreed observation</label>
+</div>
+<p class="hint">Private messages, passwords, session cookies, one-time codes, restricted posts, and hidden account activity are excluded.</p>
+</section>
+<section class="panel">
+<h2>3. Set limits and a stopping point</h2>
+<div class="grid">
+<div class="field"><label for="retention">How long should shared information be kept?</label><select id="retention"><option value="7 days">7 days</option><option value="30 days" selected>30 days</option><option value="90 days">90 days</option><option value="Until the review date">Until the review date</option><option value="Until any participant withdraws permission">Until any participant withdraws permission</option></select></div>
+<div class="field"><label for="stop">How can someone stop sharing?</label><select id="stop"><option value="Tell the other participants directly">Tell the other participants directly</option><option value="Send a written request">Send a written request</option><option value="Use the provider's official disconnect or revoke control">Use the provider's official disconnect or revoke control</option></select></div>
+<div class="field full"><label for="limits">Any additional limits? (optional)</label><textarea id="limits" rows="2" maxlength="500" placeholder="Example: Only these named participants may view the agreed links."></textarea></div>
+</div>
+</section>
+<div class="panel no-print">
+<div class="actions"><button class="btn primary" type="submit">Create my sharing plan</button><button class="btn" type="reset" id="resetBtn">Clear form</button></div>
+</div>
+</form>
+<section class="panel" aria-live="polite">
+<h2>Your sharing plan</h2>
+<p class="muted" style="font-size:13px">Complete the form and select “Create my sharing plan.” Review it with every participant before sharing anything.</p>
+<div id="output" class="output">Your plan will appear here.</div>
+<div class="actions no-print" style="margin-top:14px"><button class="btn" id="copyBtn" type="button" disabled>Copy plan</button><button class="btn" id="printBtn" type="button" disabled>Print / save PDF</button></div>
+</section>
+<p class="muted" style="font-size:12px">This tool is an educational checklist, not legal advice or a technical consent-management system. Social Watch does not currently connect to social accounts or enforce this plan automatically.</p>
+</main>
+<footer><div class="wrap"><nav aria-label="Footer navigation"><a href="/about.html">About</a><a href="/guide.html">Guide</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/contact.html">Contact</a></nav><p>© 2026 Social Watch · Clarity, with consent</p></div></footer>
+<script>
+const form=document.getElementById("planForm"),output=document.getElementById("output"),copyBtn=document.getElementById("copyBtn"),printBtn=document.getElementById("printBtn");
+form.addEventListener("submit",event=>{event.preventDefault();const purpose=document.getElementById("purpose").value.trim();const people=document.getElementById("people").value.trim()||"Not specified";const date=document.getElementById("reviewDate").value;const scope=[...document.querySelectorAll('input[name="scope"]:checked')].map(x=>x.value);if(!purpose||!date||scope.length===0){output.textContent="Please add a purpose, choose a review date, and select at least one permitted information category.";copyBtn.disabled=true;printBtn.disabled=true;return;}const lines=["SOCIAL WATCH — VOLUNTARY SHARING PLAN","", "Purpose: "+purpose,"Participants: "+people,"", "Information categories agreed for sharing:",...scope.map(x=>"• "+x),"", "Retention: "+document.getElementById("retention").value,"Review date: "+date,"How to stop sharing: "+document.getElementById("stop").value,"Additional limits: "+(document.getElementById("limits").value.trim()||"None specified"),"", "Agreement reminder: Participation is voluntary. Each person may ask questions, decline, or withdraw permission. Do not share passwords, login codes, private messages, or information outside the agreed scope.","", "This plan was created locally in a browser. It has not been sent to Social Watch."];output.textContent=lines.join("\n");copyBtn.disabled=false;printBtn.disabled=false;});
+document.getElementById("resetBtn").addEventListener("click",()=>{output.textContent="Your plan will appear here.";copyBtn.disabled=true;printBtn.disabled=true;});
+copyBtn.addEventListener("click",async()=>{try{await navigator.clipboard.writeText(output.textContent);copyBtn.textContent="Copied";}catch{const r=document.createRange();r.selectNodeContents(output);const s=window.getSelection();s.removeAllRanges();s.addRange(r);copyBtn.textContent="Select and copy";}});
+printBtn.addEventListener("click",()=>window.print());
+</script></body></html>

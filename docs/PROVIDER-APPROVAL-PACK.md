@@ -1,0 +1,127 @@
+# Social Watch — official platform access application pack
+
+**Status:** preparation draft only. No platform application has been submitted and no provider has approved Social Watch.
+**Product:** https://www.socialwatch.net/
+**Application preview:** https://www.socialwatch.net/app.html
+**Public-source research page:** https://www.socialwatch.net/investigations.html
+**Privacy policy:** https://www.socialwatch.net/privacy.html
+**Terms:** https://www.socialwatch.net/terms.html
+**Contact currently published by the site:** bee46230@gmail.com
+
+This pack is written to describe the product honestly and request only access that is actually needed. It is not a legal opinion or a representation that a platform has approved the use case.
+
+## 1. Product description for provider forms
+
+Social Watch is a consent-first web application for organizing public-source research and user-authorized social-account information. A user may enter two public profile identifiers and use external search engines to locate publicly visible posts, replies, mentions, comments, or tags. The user reviews the original source links and records observations in a temporary evidence timeline. Social Watch must distinguish observed facts from interpretation and must not characterize an interaction as proof of a personal relationship, intent, or wrongdoing.
+
+The currently deployed public-source feature generates external search links; it does not query platform APIs, log in to social accounts, scrape platform pages, or automatically monitor people. Provider API access is a future, separately gated capability. If an integration is approved, the initial release should be limited to public content that the provider explicitly permits this application to retrieve, or to the connected account owner's own data after a clear OAuth consent flow. It will not access private messages, private accounts, hidden profiles, contact lists, or non-public data.
+
+Users will see the provider name and source link for every returned item. Social Watch will honor API rate limits, attribution/display rules, retention limits, deletion requirements, and revocation. No provider data will be used to train AI models. No provider integration will be enabled until the relevant permission, credentials, and compliance checks are complete.
+
+## 2. Short use-case statement
+
+"Help users organize and review publicly available social-media interactions from provider-authorized sources, with direct links to original content, transparent provenance, and privacy safeguards. The product does not access private messages or private accounts and does not infer or score romantic relationships."
+
+## 3. Provider-by-provider plan
+
+### X
+
+- Developer portal: https://console.x.com/
+- Public API pricing and access information: https://developer.x.com/
+- Proposed initial use: read/search public posts and retrieve public post metadata, only within the account's purchased/approved API allowance and permitted search window.
+- Minimum scope: public post read/search endpoints; do not request write, DM, follower, or account-management scopes for the initial release.
+- Feasibility: strongest first candidate for public post/reply/mention discovery. API access is metered; the current official pricing page lists Posts: Read at $0.005 per resource fetched. Recheck price and endpoint availability in the console before enabling usage.
+- Review statement: Social Watch links to original public posts and shows the author, timestamp, text, and interaction type only where the endpoint and policy permit it. Users must not treat an absence of returned posts as proof that no interaction occurred.
+- Owner gate: owner must sign in, accept current developer terms, create the project/app, select/pay for any needed credit balance, and securely supply the app credentials through Cloudflare secrets. Never send secrets in chat or commit them to Git.
+
+### YouTube
+
+- Developer console: https://console.cloud.google.com/
+- API documentation: https://developers.google.com/youtube/v3
+- Quota and audit guidance: https://developers.google.com/youtube/data/guides/quota_and_compliance_audits
+- Developer policies: https://developers.google.com/youtube/terms/developer-policies
+- Proposed initial use: search public videos and retrieve public comments/comment threads for videos the user identifies, then filter/organize visible author interactions where API response fields support it.
+- Minimum scope: public Data API requests using an API key; OAuth scopes only if a later feature explicitly accesses the consenting account owner's own private/user-specific data.
+- Feasibility: viable for public videos and comment threads, but not a universal search engine for all comments across all YouTube videos. Default quota applies; quota extensions require a compliance audit. YouTube requires a clear use case and restricts storage, display, and use of API data.
+- Owner gate: owner creates/selects the Cloud project, enables YouTube Data API v3, configures billing if Google requires it, creates a restricted API key, and completes any audit/verification form. Credentials go only into Cloudflare secrets.
+
+### Meta — Facebook and Instagram
+
+- Developer portal: https://developers.facebook.com/
+- Advanced Access and App Review FAQ: https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/data-handling-questions/faqs
+- Data handling and business verification: https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/data-handling-questions/tutorial
+- Proposed initial use: do not request broad public-person lookup. First investigate only approved, documented use cases for a consenting user's own professional/creator account or Page and the content that account is authorized to manage.
+- Minimum scope: none until the precise supported use case is confirmed in the current Meta product catalog. Do not request permissions merely because they sound useful.
+- Feasibility: Meta's standard/advanced access rules distinguish app-role testers from general users; advanced permissions/features may require a verified business and App Review. The ordinary Instagram Graph API is not a general-purpose API for searching arbitrary personal profiles or their entire interaction histories.
+- Owner gate: business verification and authorized administrator actions may be required. Owner must verify the legal business and submit the actual data-handling answers and App Review.
+
+### TikTok
+
+- Developer portal: https://developers.tiktok.com/
+- App review FAQ: https://developers.tiktok.com/docs/en/getting-started-faq
+- App review criteria: https://developers.tiktok.com/docs/en/app-review-guidelines
+- Research API eligibility: https://developers.tiktok.com/products/research-api/
+- Proposed initial use: only a clearly supported Login Kit/Display API feature for a consenting user's own account, if useful to the product. Do not describe a commercial public-person investigation product as eligible for Research API.
+- Feasibility: app review is required before API access. Research API access is for qualifying researchers affiliated with eligible academic or research organizations in specified regions; it is not a general commercial API entitlement.
+- Owner gate: owner creates the developer app, supplies a valid redirect URI, accepts terms, and submits a current end-to-end demo video showing the actual approved integration. TikTok says review can take several days to two weeks.
+
+### Reddit
+
+- Developer registration: https://developers.reddit.com/app-registration
+- Official data-access and commercial-use guidance: https://support.reddithelp.com/hc/en-us/articles/14945211791892-Developer-Platform-Accessing-Reddit-Data
+- Proposed use: defer integration pending written permission and a clear, policy-compliant product scope.
+- Critical restriction: Reddit states that commercial use of its developer tools/data requires prior permission and a contract. The site currently contains advertising integration, so Social Watch must not use Reddit API data commercially or display Reddit content in the monetized product without Reddit's written approval.
+- Additional product restriction: do not build cross-platform identity matching or link a Reddit account to an off-platform identity using Reddit data. This makes Reddit a poor fit for Social Watch's cross-platform profile-comparison concept unless Reddit expressly authorizes a specific compliant use.
+- Owner gate: owner must register the app with a personal Reddit account and seek Reddit's written commercial-use permission/contract before any API integration. Recheck the current registration deadline and requirements at the official portal.
+
+### LinkedIn
+
+- Developer portal: https://www.linkedin.com/developers/
+- API access quick start: https://learn.microsoft.com/en-us/linkedin/marketing/quick-start
+- Community Management review: https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review
+- Proposed use: no arbitrary member-profile interaction search. Only consider an approved organization Page/community-management use case if it directly fits the documented API products.
+- Feasibility: Community Management APIs are currently restricted to registered legal organizations for commercial use cases and require a verified business email, organization details, website/privacy policy, and verification by a super admin of the associated LinkedIn Page. LinkedIn reviews use cases and data restrictions.
+- Owner gate: registered legal organization and organization Page admin must complete verification and submit the access request.
+
+## 4. What is ready in the product today
+
+- Public website and app preview are deployed.
+- The investigations page builds external public-search links and a temporary browser-local evidence timeline.
+- The product's stated principles prohibit private-message access, password collection, covert monitoring, and unsupported relationship conclusions.
+- No social API integration is active. No provider API keys, OAuth credentials, approvals, or consented social accounts are currently configured.
+- Before a provider integration is enabled, engineering must add server-side OAuth/callback handling (where required), least-privilege scopes, encrypted token storage, token rotation/revocation, source attribution, data-retention enforcement, user consent and deletion workflows, and provider-specific policy checks.
+
+## 5. Review materials to prepare
+
+1. Current production URLs above.
+2. A short screen recording of the actual public-source workflow, showing inputs, search links, source attribution, limitations, and browser-local evidence timeline.
+3. Screenshots of privacy, terms, contact, consent, and account deletion/revocation UX once those features exist.
+4. A data-flow diagram listing provider -> Social Watch API -> minimal fields stored -> user display -> deletion/retention.
+5. A permission-by-permission justification. Request only the permissions used in the submitted build.
+6. A security summary covering encryption, access control, retention, deletion, incident response, and credential handling.
+7. A support email monitored by the operator and a verified business domain/email if the provider requires one.
+8. Legal review of privacy policy, terms, retention, and the commercial/advertising model before submitting applications that require those representations.
+
+## 6. Exact owner-only actions still required
+
+These cannot truthfully be completed by an assistant without the account holder's login, legal authority, or signature:
+
+- Confirm whether the operator is an individual or a registered legal business. If a business, supply the exact registered legal name, registered address, jurisdiction, and business registration details directly in the relevant provider portal.
+- Verify control of the business website/domain and a business email address where required.
+- Personally accept developer/platform terms and complete identity/business verification.
+- Complete any provider's organization/Page administrator verification.
+- Submit each application and any compliance/data-handling declarations.
+- Approve any paid API credit purchase or billing authorization.
+- Add issued API keys/client secrets to Cloudflare Worker secrets using the secure dashboard/CLI. Never paste secrets into a chat or source file.
+- Approve the final legal/privacy/retention text after qualified review.
+
+## 7. Safe sequencing
+
+1. X public read/search access — first application candidate.
+2. YouTube Data API v3 public search/comments — second candidate.
+3. Meta — assess a narrow, actually supported consenting-account/Page use case; do not promise arbitrary public profile search.
+4. TikTok — only supported Login/Display use cases; Research API only if the operator independently qualifies as a researcher.
+5. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.
+6. LinkedIn — hold until the operator has a registered legal organization and verified organization Page.
+
+**Do not claim "officially integrated", "approved", or "monitoring" for any provider until the provider has granted the access, credentials are configured, integration tests pass, and the production UI accurately describes what is available.**

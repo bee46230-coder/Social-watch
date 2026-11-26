@@ -91,7 +91,13 @@ Users will see the provider name and source link for every returned item. Social
 - No social API integration is active. No provider API keys, OAuth credentials, approvals, or consented social accounts are currently configured.
 - Before a provider integration is enabled, engineering must add server-side OAuth/callback handling (where required), least-privilege scopes, encrypted token storage, token rotation/revocation, source attribution, data-retention enforcement, user consent and deletion workflows, and provider-specific policy checks.
 
-## 5. Review materials to prepare
+## 5. Pre-submission consistency blockers
+
+- **Advertising disclosure mismatch:** the current published Privacy Policy text describes Google AdSense, while the deployed site has been configured with Monetag advertising scripts/zones. Reconcile the actual live advertising provider, its cookies/identifiers/data processing, consent requirements, and the public Privacy Policy before any provider review. Do not submit a privacy declaration that names the wrong ad provider.
+- **Reddit incompatibility:** Reddit's current official policy says Reddit content cannot be displayed in an app/site that runs advertisements. If Monetag remains active on Social Watch, do not display Reddit API content anywhere in that monetized product unless Reddit gives explicit written permission that specifically resolves this restriction. Safest default is to leave Reddit integration disabled.
+- **Feature/demo mismatch:** the current public-source page generates external search links; it is not yet an API-backed social-search integration. Do not submit a video or application statement implying that an API integration is already implemented. Build and test the narrow approved integration before requesting review where the provider requires a live demonstration.
+
+## 6. Review materials to prepare
 
 1. Current production URLs above.
 2. A short screen recording of the actual public-source workflow, showing inputs, search links, source attribution, limitations, and browser-local evidence timeline.
@@ -102,7 +108,7 @@ Users will see the provider name and source link for every returned item. Social
 7. A support email monitored by the operator and a verified business domain/email if the provider requires one.
 8. Legal review of privacy policy, terms, retention, and the commercial/advertising model before submitting applications that require those representations.
 
-## 6. Exact owner-only actions still required
+## 7. Exact owner-only actions still required
 
 Known operator structure from the project setup: Social Watch operates as a sole proprietorship in Washington under the DBA/trade name Social Watch. It is an online software/platform business, not a mobile vendor. The exact legal name and registered business address have not been supplied and must be entered by the owner directly in provider portals; do not guess or place those details in source control.
 
@@ -117,7 +123,7 @@ These cannot truthfully be completed by an assistant without the account holder'
 - Add issued API keys/client secrets to Cloudflare Worker secrets using the secure dashboard/CLI. Never paste secrets into a chat or source file.
 - Approve the final legal/privacy/retention text after qualified review.
 
-## 7. Safe sequencing
+## 8. Safe sequencing
 
 1. X public read/search access — first application candidate.
 2. YouTube Data API v3 public search/comments — second candidate.

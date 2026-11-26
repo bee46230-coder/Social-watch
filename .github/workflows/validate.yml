@@ -21,4 +21,4 @@ jobs:
         run: |
           grep -q 'HttpOnly' worker/src/index.ts
           grep -q 'stripe-signature' worker/src/index.ts
-          grep -q 'credentials:"include"' index.html
+          grep -q 'credentials:"include"' public/app.html

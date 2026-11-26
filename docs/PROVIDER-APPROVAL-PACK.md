@@ -104,9 +104,11 @@ Users will see the provider name and source link for every returned item. Social
 
 ## 6. Exact owner-only actions still required
 
+Known operator structure from the project setup: Social Watch operates as a sole proprietorship in Washington under the DBA/trade name Social Watch. It is an online software/platform business, not a mobile vendor. The exact legal name and registered business address have not been supplied and must be entered by the owner directly in provider portals; do not guess or place those details in source control.
+
 These cannot truthfully be completed by an assistant without the account holder's login, legal authority, or signature:
 
-- Confirm whether the operator is an individual or a registered legal business. If a business, supply the exact registered legal name, registered address, jurisdiction, and business registration details directly in the relevant provider portal.
+- Enter the exact legal proprietor name, registered business address, Washington jurisdiction, and any applicable DBA/registration details directly in the relevant provider portal. Use the exact legal records; do not substitute the DBA for the legal name where a legal name is requested.
 - Verify control of the business website/domain and a business email address where required.
 - Personally accept developer/platform terms and complete identity/business verification.
 - Complete any provider's organization/Page administrator verification.

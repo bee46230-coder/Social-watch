@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-17",
   "workers_dev": true,
   "vars": {
-    "APP_ORIGIN": "https://social-watch.bee46230.workers.dev",
+    "APP_ORIGIN": "https://socialwatch.net",
     "STRIPE_PRICE_ID": "price_1UfnAJ6V7DohW13jQD32IdFm",
     "BILLING_ENABLED": "false"
   },

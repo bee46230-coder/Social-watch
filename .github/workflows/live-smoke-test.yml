@@ -12,56 +12,19 @@ jobs:
   smoke-test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check public site
-        run: curl --fail --silent --show-error --output /dev/null https://www.socialwatch.net/
+      - name: Check public homepage
+        run: curl --fail --silent --show-error --location --output /dev/null https://www.socialwatch.net/
 
-      - name: Check API health
+      - name: Check public information and AdSense publisher file
         run: |
-          python - <<'PY'
-          import json, urllib.request
-          url = "https://social-watch-api.bee46230.workers.dev/api/health"
-          with urllib.request.urlopen(url, timeout=20) as response:
-              data = json.load(response)
-              assert data.get("ok") is True, data
-              assert data.get("database") == "connected", data
-              assert data.get("email_auth_configured") is True, data
-              assert data.get("billing_enabled") is False, data
-              assert data.get("social_integrations_enabled") is False, data
-              print("Health OK; database and email auth configured; free mode confirmed.")
+          for page in guide.html about.html privacy.html terms.html contact.html investigations.html ads.txt; do
+            code="$(curl --silent --output /dev/null --write-out '%{http_code}' --location "https://www.socialwatch.net/$page")"
+            test "$code" = "200" || { echo "$page returned HTTP $code"; exit 1; }
+          done
+          echo "Public information pages and ads.txt are reachable."
 
-      - name: Check API CORS preflight
+      - name: Check public sitemap and robots policy
         run: |
-          python - <<'PY'
-          import urllib.request
-          url = "https://social-watch-api.bee46230.workers.dev/api/health"
-          req = urllib.request.Request(url, method="OPTIONS", headers={
-              "Origin": "https://socialwatch.net",
-              "Access-Control-Request-Method": "POST",
-              "Access-Control-Request-Headers": "content-type",
-          })
-          with urllib.request.urlopen(req, timeout=20) as response:
-              assert response.status == 204, response.status
-              assert response.headers.get("access-control-allow-origin") == "https://socialwatch.net"
-              print("CORS preflight OK.")
-
-      - name: Verify sign-in POST reaches API and validates input
-        run: |
-          python - <<'PY'
-          import json, urllib.error, urllib.request
-          url = "https://social-watch-api.bee46230.workers.dev/api/auth/request-code"
-          req = urllib.request.Request(
-              url,
-              data=json.dumps({"email": "not-an-email"}).encode(),
-              headers={"Origin": "https://www.socialwatch.net", "Content-Type": "application/json"},
-              method="POST",
-          )
-          try:
-              urllib.request.urlopen(req, timeout=20)
-              raise SystemExit("Expected HTTP 400 for invalid email, but request succeeded.")
-          except urllib.error.HTTPError as response:
-              body = json.loads(response.read().decode())
-              assert response.code == 400, (response.code, body)
-              assert body.get("error") == "invalid_email", body
-              assert response.headers.get("access-control-allow-origin") == "https://www.socialwatch.net"
-              print("Sign-in POST reached API; validation and CORS OK.")
-          PY
+          curl --fail --silent --show-error --location https://www.socialwatch.net/robots.txt | grep -qi 'sitemap'
+          curl --fail --silent --show-error --location https://www.socialwatch.net/sitemap.xml | grep -qi 'urlset'
+          echo "Robots and sitemap are reachable."

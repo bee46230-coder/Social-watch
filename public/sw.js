@@ -1,4 +1,4 @@
-const CACHE = "social-watch-shell-v5";
+const CACHE = "social-watch-shell-v6";
 const SHELL = ["/", "/app", "/manifest.webmanifest"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
@@ -10,11 +10,16 @@ self.addEventListener("activate", event => {
 });
 self.addEventListener("fetch", event => {
   if (event.request.method !== "GET" || new URL(event.request.url).origin !== self.location.origin) return;
-  event.respondWith(fetch(event.request).then(response => {
-    if (response && response.ok && response.type === "basic") {
-      const copy = response.clone();
-      event.waitUntil(caches.open(CACHE).then(cache => cache.put(event.request, copy)));
+  event.respondWith((async () => {
+    try {
+      const response = await fetch(event.request);
+      if (response && response.ok && response.type === "basic") {
+        const cache = await caches.open(CACHE);
+        await cache.put(event.request, response.clone());
+      }
+      return response;
+    } catch {
+      return (await caches.match(event.request)) || new Response("Offline: this page is not available in the current cache.", { status: 503 });
     }
-    return response;
-  }).catch(() => caches.match(event.request)));
+  })());
 });

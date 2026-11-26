@@ -19,7 +19,7 @@ jobs:
         run: |
           python - <<'PY'
           import json, urllib.request
-          url = "https://www.socialwatch.net/api/health"
+          url = "https://social-watch-api.bee46230.workers.dev/api/health"
           req = urllib.request.Request(url, headers={"Origin": "https://www.socialwatch.net"})
           with urllib.request.urlopen(req, timeout=20) as response:
               data = json.load(response)
@@ -33,7 +33,7 @@ jobs:
         run: |
           python - <<'PY'
           import json, urllib.error, urllib.request
-          url = "https://www.socialwatch.net/api/auth/request-code"
+          url = "https://social-watch-api.bee46230.workers.dev/api/auth/request-code"
           req = urllib.request.Request(
               url,
               data=json.dumps({"email": "not-an-email"}).encode(),

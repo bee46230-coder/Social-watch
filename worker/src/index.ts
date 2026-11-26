@@ -74,7 +74,7 @@ async function stripeWebhook(req:Request,env:Env){
  return json({received:true});
 }
 export default {async fetch(req:Request,env:Env):Promise<Response>{
- const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=origin===env.APP_ORIGIN?origin:"";
+ const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && origin!==env.APP_ORIGIN)return json({error:"origin_not_allowed"},403);

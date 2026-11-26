@@ -16,7 +16,7 @@ export default {
       if (page) {
         const headers = {
           "Content-Type": page.type,
-          "Cache-Control": url.pathname === "/app.html" || url.pathname === "/app" ? "no-store" : (page.type.startsWith("text/html") ? "public, max-age=300" : "public, max-age=3600"),
+          "Cache-Control": ["/app.html", "/app", "/sw.js", "/manifest.webmanifest"].includes(url.pathname) ? "no-store" : (page.type.startsWith("text/html") ? "public, max-age=300" : "public, max-age=3600"),
           "X-Content-Type-Options": "nosniff",
           "Referrer-Policy": "strict-origin-when-cross-origin",
           "Permissions-Policy": "camera=(), microphone=(), geolocation=()"

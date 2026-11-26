@@ -1,6 +1,6 @@
 # Social Watch deployment
 
-The frontend and API are separate Cloudflare Workers. The frontend is served from `https://social-watch.bee46230.workers.dev`; the API is `https://social-watch-api.bee46230.workers.dev`.
+The frontend and API are separate Cloudflare Workers. The public frontend is served from `https://socialwatch.net`; the API is served from `https://social-watch-api.bee46230.workers.dev`. The API's `APP_ORIGIN` must match the public frontend origin (currently `https://socialwatch.net`) so credentialed CORS and browser sign-in work.
 
 ## 1. Apply database migrations
 
@@ -14,7 +14,7 @@ This applies the initial workspace schema, Stripe webhook ledger, and passwordle
 
 ## 2. Configure passwordless email sign-in
 
-Social Watch now supports one-time email codes using Resend. Configure these Worker secrets/vars; never put the API key in GitHub:
+Social Watch supports one-time email codes using Resend. Configure these Worker secrets/vars; never put the API key in GitHub:
 
 ```bash
 npx wrangler secret put RESEND_API_KEY --config worker/wrangler.jsonc

@@ -2,6 +2,7 @@ import { handleIntelligence } from "./intelligence";
 export interface Env {
   APP_ORIGIN: string;
   DB: D1Database;
+  ADMIN_EMAIL?: string;
   RESEND_API_KEY?: string;
   AUTH_FROM_EMAIL?: string;
   STRIPE_SECRET_KEY?: string;
@@ -85,6 +86,21 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});}
  const user=await userFor(req,env);
  if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);return handleIntelligence(req,env,user,allowed);}
+ if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const adminEmail=(env.ADMIN_EMAIL||"").trim().toLowerCase();
+  if(!adminEmail)return json({error:"admin_not_configured",message:"Owner admin access is not configured."},503,allowed);
+  if(String(user.email||"").toLowerCase()!==adminEmail)return json({error:"forbidden"},403,allowed);
+  const [users,workspaces,observations,connections,reminders,sessions]=await Promise.all([
+   env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL").first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM workspaces").first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM observations").first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM social_connections WHERE status='active'").first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
+  ]);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:false}},200,allowed);
+ }
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);

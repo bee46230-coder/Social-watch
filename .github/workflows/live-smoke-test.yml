@@ -1,7 +1,9 @@
 name: Social Watch live smoke test
 
 on:
-  push:
+  workflow_run:
+    workflows: ["Deploy Social Watch frontend"]
+    types: [completed]
     branches: [main]
   workflow_dispatch:
 
@@ -10,6 +12,7 @@ permissions:
 
 jobs:
   smoke-test:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - name: Check public homepage

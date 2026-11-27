@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#09111d"><meta name="robots" content="noindex,nofollow">
+<title>Social Watch · Owner Admin</title>
+<style>
+:root{color-scheme:dark;--bg:#080e18;--panel:#111d2c;--line:#263b52;--text:#edf5ff;--muted:#9aacc1;--cyan:#79d9e6;--green:#76d7a4;--amber:#f1c47b;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 90% -10%,#1c3852,transparent 42%),var(--bg);color:var(--text)}main{max-width:850px;margin:auto;padding:24px 16px 50px}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0 24px}.brand{display:flex;align-items:center;gap:11px}.mark{width:44px;height:44px;border-radius:14px;background:linear-gradient(135deg,#79d9e6,#899bff);color:#07111d;display:grid;place-items:center;font-size:23px;font-weight:900}h1{font-size:21px;margin:0}header small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+button,input{font:inherit}button{cursor:pointer;border:1px solid #3b5772;background:#1a2b40;color:var(--text);border-radius:10px;padding:11px 14px;font-size:13px;font-weight:700}button.primary{background:#76d5e1;border-color:#76d5e1;color:#07121e}button:disabled{opacity:.45;cursor:not-allowed}
+.panel{background:linear-gradient(145deg,#142337,#101a29);border:1px solid var(--line);border-radius:17px;padding:17px;margin:14px 0}.eyebrow{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--cyan);font-weight:800}.muted{color:var(--muted);font-size:12px;line-height:1.55}
+label{display:block;font-size:12px;color:var(--muted);margin:13px 0 6px}input{width:100%;background:#091421;border:1px solid #344b63;color:var(--text);padding:13px;border-radius:10px;outline:none}input:focus{border-color:var(--cyan)}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.row input{flex:1;min-width:190px}.message{font-size:12px;min-height:20px;color:var(--amber);margin:10px 0 0}.hide{display:none!important}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.metric{background:#0b1522;border:1px solid #24364a;border-radius:13px;padding:14px}.metric span{display:block;font-size:11px;color:var(--muted)}.metric b{display:block;font-size:25px;margin-top:7px;letter-spacing:-.03em}.metric small{display:block;color:var(--muted);font-size:10px;margin-top:4px}
+.status{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:11px 0;border-bottom:1px solid #26384a;font-size:12px}.status:last-child{border:0}.pill{font-size:10px;border-radius:999px;padding:5px 9px;background:#342c1b;color:var(--amber);white-space:nowrap}.pill.ok{background:#16352a;color:var(--green)}
+table{width:100%;border-collapse:collapse;font-size:11px}td,th{text-align:left;padding:10px 6px;border-bottom:1px solid #26384a}th{color:var(--muted);font-weight:600}
+a{color:var(--cyan)}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}.actions a{text-decoration:none;padding:13px;border:1px solid var(--line);background:#0c1725;border-radius:12px;font-size:12px}
+footer{text-align:center;color:#72869c;font-size:10px;margin-top:24px}
+@media(max-width:440px){.grid{grid-template-columns:1fr 1fr}.metric b{font-size:22px}.actions{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><div class="brand"><div class="mark">S</div><div><h1>Owner Admin</h1><small>Social Watch · private operations</small></div></div><button id="logout" class="hide">Sign out</button></header>
+<section id="login" class="panel"><div class="eyebrow">Restricted owner access</div><h2 style="font-size:18px;margin:8px 0">Sign in to your admin console</h2><p class="muted">Use the owner email address. We will send a one-time code. Admin access is separately restricted by the server; signing in alone does not grant administrator rights.</p>
+<label for="email">Owner email</label><input id="email" type="email" autocomplete="email" placeholder="Owner email address">
+<div id="codeBox" class="hide"><label for="code">Six-digit email code</label><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000"></div>
+<div class="row" style="margin-top:13px"><button id="send" class="primary">Send sign-in code</button><button id="verify" class="hide">Verify code</button></div><p id="loginMessage" class="message" role="status"></p></section>
+<section id="dashboard" class="hide">
+<div class="panel"><div class="eyebrow">System overview</div><h2 style="font-size:17px;margin:7px 0">Live operations</h2><p class="muted" id="updated">Loading secure owner data…</p><div class="grid" id="metrics"></div></div>
+<div class="panel"><div class="eyebrow">Platform approvals</div><h2 style="font-size:17px;margin:7px 0 12px">Provider authorization</h2><div id="providers"></div><p class="muted">These statuses reflect configured integrations and credentials in this Social Watch deployment. They do not replace checking the provider's developer console or app-review emails.</p></div>
+<div class="panel"><div class="eyebrow">Service configuration</div><div id="services"></div></div>
+<div class="panel"><div class="eyebrow">Traffic analytics</div><h2 style="font-size:17px;margin:7px 0">Website visits</h2><p class="muted" id="traffic">No first-party visitor analytics are configured yet. Monetag impressions are ad impressions, not a visitor count.</p><div class="row"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Open Cloudflare analytics ↗</a><span class="muted"> · </span><a href="https://publishers.monetag.com/statistics" target="_blank" rel="noopener">Monetag earnings ↗</a></div></div>
+<div class="panel"><div class="eyebrow">Quick actions</div><div class="actions"><a href="/">Public website ↗</a><a href="/app.html">Workspace ↗</a><a href="https://publishers.monetag.com/statistics" target="_blank" rel="noopener">Monetag ↗</a><a href="https://github.com/bee46230-coder/Social-watch/actions" target="_blank" rel="noopener">Deployment history ↗</a></div></div>
+<p id="adminMessage" class="message" role="status"></p><div class="row"><button id="refresh" class="primary">Refresh dashboard</button></div>
+</section><footer>Owner-only data · No social account is accessed without official approval and account-owner consent.</footer>
+</main>
+<script>
+const API="/api";let codeSent=false;
+async function api(path,opts={}){const r=await fetch(API+path,{...opts,credentials:"include",headers:{"content-type":"application/json",...(opts.headers||{})}});let d={};try{d=await r.json()}catch{}if(!r.ok){const e=new Error(d.message||d.error||("HTTP "+r.status));e.status=r.status;e.data=d;throw e;}return d;}
+const el=id=>document.getElementById(id);
+function message(id,s){el(id).textContent=s;}
+el("send").onclick=async()=>{const email=el("email").value.trim();if(!email){message("loginMessage","Enter your owner email address.");return;}el("send").disabled=true;try{await api("/auth/request-code",{method:"POST",body:JSON.stringify({email})});codeSent=true;el("codeBox").classList.remove("hide");el("verify").classList.remove("hide");message("loginMessage","Code requested. Check your inbox and spam folder.");}catch(e){message("loginMessage",e.message);}finally{el("send").disabled=false;}};
+el("verify").onclick=async()=>{const email=el("email").value.trim(),code=el("code").value.trim();try{await api("/auth/verify-code",{method:"POST",body:JSON.stringify({email,code})});await loadAdmin();}catch(e){message("loginMessage",e.status===403?"This account is not configured as the Social Watch administrator.":e.message);}};
+function metric(label,value,sub=""){return '<div class="metric"><span>'+label+'</span><b>'+value+'</b><small>'+sub+'</small></div>';}
+function status(label,value,ok){return '<div class="status"><span>'+label+'</span><span class="pill '+(ok?"ok":"")+'">'+value+'</span></div>';}
+async function loadAdmin(){try{const d=await api("/admin/overview");el("login").classList.add("hide");el("dashboard").classList.remove("hide");el("logout").classList.remove("hide");el("metrics").innerHTML=[metric("Registered users",d.counts.users),metric("Workspaces",d.counts.workspaces),metric("Observations",d.counts.observations),metric("Connected social accounts",d.counts.active_connections),metric("Manual reminders",d.counts.reminders),metric("Active sessions",d.counts.active_sessions)].join("");el("updated").textContent="Signed in as "+d.admin.email+" · Updated "+new Date(d.generated_at).toLocaleString();
+el("providers").innerHTML=[status("Meta · Facebook / Instagram","Not approved / not connected",false),status("X","Not approved / not connected",false),status("LinkedIn","Not approved / not connected",false)].join("");
+el("services").innerHTML=[status("Website",d.services.website,"Online"===d.services.website),status("Database",d.services.database,d.services.database==="connected"),status("Email sign-in",d.services.email_auth_configured?"Configured":"Not configured",d.services.email_auth_configured),status("Stripe billing",d.services.billing_enabled?"Enabled":"Disabled",d.services.billing_enabled),status("Social integrations",d.services.social_integrations_enabled?"Enabled":"Disabled",d.services.social_integrations_enabled)].join("");
+message("adminMessage","Owner-only overview loaded. No provider tokens or private credentials are displayed.");}catch(e){if(e.status===401){el("login").classList.remove("hide");el("dashboard").classList.add("hide");}else if(e.status===403||e.status===503){el("login").classList.remove("hide");message("loginMessage",e.status===403?"Signed in, but this email is not on the owner allowlist.":"Admin access is not configured on the server yet. The owner email must be set as the ADMIN_EMAIL Worker secret.");}else{message("loginMessage",e.message);}}}
+el("refresh").onclick=loadAdmin;
+el("logout").onclick=async()=>{try{await api("/auth/logout",{method:"POST",body:"{}"});}catch{}location.reload();};
+</script></body></html>

@@ -49,9 +49,9 @@ export default {
           "Permissions-Policy": "camera=(), microphone=(), geolocation=()"
         };
         if (url.pathname === "/app.html" || url.pathname === "/app") headers["X-Robots-Tag"] = "noindex, follow";
-        return injectMonetagTag(new Response(request.method === "HEAD" ? null : decodeBase64(page.body), { status: 200, headers }), !["/app", "/app.html", "/admin.html", "/privacy", "/privacy.html", "/terms", "/terms.html", "/contact", "/contact.html", "/investigations", "/investigations.html", "/checklist", "/checklist.html"].includes(url.pathname));
+        return injectMonetagTag(new Response(request.method === "HEAD" ? null : decodeBase64(page.body), { status: 200, headers }), !["/app", "/app.html", "/admin.html", "/about", "/about.html", "/privacy", "/privacy.html", "/terms", "/terms.html", "/contact", "/contact.html", "/investigations", "/investigations.html", "/checklist", "/checklist.html"].includes(url.pathname));
       }
     }
-    return injectMonetagTag(await env.ASSETS.fetch(request), !["/app", "/app.html", "/admin.html", "/privacy", "/privacy.html", "/terms", "/terms.html", "/contact", "/contact.html", "/investigations", "/investigations.html", "/checklist", "/checklist.html"].includes(url.pathname));
+    return injectMonetagTag(await env.ASSETS.fetch(request), !["/app", "/app.html", "/admin.html", "/about", "/about.html", "/privacy", "/privacy.html", "/terms", "/terms.html", "/contact", "/contact.html", "/investigations", "/investigations.html", "/checklist", "/checklist.html"].includes(url.pathname));
   }
 };

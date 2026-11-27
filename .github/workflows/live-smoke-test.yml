@@ -26,12 +26,12 @@ jobs:
             printf '%s' "$html" | grep -Eo '<script[^>]*>|nap5k[^<]*' | head -20 || true
             exit 1
           fi
-          if ! printf '%s' "$html" | grep -Fq "12358293"; then
-            echo "FAIL: ad zone 12358293 missing from live homepage"
+          if ! printf '%s' "$html" | grep -Fq "12358439"; then
+            echo "FAIL: ad zone 12358439 missing from live homepage"
             exit 1
           fi
           sw="$(curl --fail --silent --show-error --location https://www.socialwatch.net/sw.js)"
-          if ! printf '%s' "$sw" | grep -Fq '"zoneId": 12358293'; then
+          if ! printf '%s' "$sw" | grep -Fq '"zoneId": 12358439'; then
             echo "FAIL: Monetag verification zone missing from /sw.js"
             printf '%s\n' "$sw"
             exit 1

@@ -1,0 +1,19 @@
+{
+  "name": "Social Watch Control Center",
+  "short_name": "SW Control",
+  "description": "Quick access to Social Watch, Monetag, Cloudflare and deployment status.",
+  "start_url": "/control.html",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#080d16",
+  "theme_color": "#0b1220",
+  "icons": [
+    {
+      "src": "/control-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

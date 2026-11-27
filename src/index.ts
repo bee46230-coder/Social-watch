@@ -6,7 +6,7 @@ function decodeBase64(value) {
   return bytes;
 }
 
-const MONETAG_TAG = "<script>(function(s){s.dataset.zone='12358293',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>";
+const MONETAG_TAG = "<script>(function(s){s.dataset.zone='12358439',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>";
 
 async function injectMonetagTag(response, allowAds = true) {
   const contentType = response.headers.get("Content-Type") || "";

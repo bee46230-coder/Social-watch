@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<meta name="description" content="Social Watch owner shortcuts for the live site, Monetag, Cloudflare, and deployment status.">
+<meta name="robots" content="noindex,nofollow">
+<link rel="manifest" href="/control.webmanifest">
+<link rel="icon" href="/control-icon.svg" type="image/svg+xml">
+<title>Social Watch Control Center</title>
+<style>
+:root{color-scheme:dark;--bg:#080d16;--panel:#111d2d;--line:#263a53;--text:#eef5ff;--muted:#9aabc0;--cyan:#73dce8;--green:#70d6a4;--amber:#f0c477;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 80% -10%,#19334f 0,transparent 42%),var(--bg);color:var(--text)}
+main{max-width:760px;margin:auto;padding:24px 18px calc(38px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:13px;margin:8px 0 25px}.logo{width:48px;height:48px;border-radius:15px;background:linear-gradient(135deg,#73dce8,#829bff);display:grid;place-items:center;color:#07111d;font-weight:900;font-size:25px}h1{font-size:23px;line-height:1.15;margin:0}header p{color:var(--muted);font-size:12px;margin:5px 0 0}
+.status{border:1px solid var(--line);background:#101a28;border-radius:16px;padding:16px;margin-bottom:18px}.statushead{display:flex;justify-content:space-between;align-items:center;gap:12px}.statushead strong{font-size:14px}.statushead button,.install{border:1px solid #36516d;background:#1a2a40;color:var(--text);padding:9px 12px;border-radius:10px;font-weight:700;font-size:12px}.checks{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.check{background:#0b1421;border:1px solid #1f3045;border-radius:11px;padding:11px}.check span{display:block;color:var(--muted);font-size:11px}.check b{display:block;margin-top:5px;font-size:12px}.ok{color:var(--green)}.wait{color:var(--amber)}
+h2{font-size:14px;margin:24px 0 11px;color:#d8e6f8}.links{display:grid;grid-template-columns:1fr 1fr;gap:11px}.tile{display:flex;align-items:center;gap:12px;text-decoration:none;color:var(--text);background:linear-gradient(145deg,#142238,#0f1a2a);border:1px solid var(--line);border-radius:15px;padding:15px;min-height:76px}.tile:active{transform:scale(.99)}.ico{width:37px;height:37px;flex:none;border-radius:11px;background:#223750;display:grid;place-items:center;font-size:18px}.tile b{display:block;font-size:13px}.tile small{display:block;color:var(--muted);font-size:10px;margin-top:4px;line-height:1.35}
+.note{font-size:11px;color:var(--muted);line-height:1.55;margin-top:20px;padding:13px 14px;border:1px solid var(--line);border-radius:13px;background:#0d1725}.note b{color:#e6f1ff}.installrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px}.installrow p{font-size:11px;color:var(--muted);line-height:1.45;margin:0}
+footer{text-align:center;color:#73869f;font-size:10px;margin-top:24px}
+@media(max-width:420px){.links{grid-template-columns:1fr}.checks{grid-template-columns:1fr 1fr}main{padding-left:14px;padding-right:14px}}
+</style>
+</head>
+<body>
+<main>
+<header><div class="logo">S</div><div><h1>Social Watch</h1><p>Owner Control Center · quick access</p></div></header>
+<section class="status" aria-live="polite">
+<div class="statushead"><strong>Live service checks</strong><button id="refresh" type="button">Refresh status</button></div>
+<div class="checks">
+<div class="check"><span>Website</span><b id="siteStatus" class="wait">Checking…</b></div>
+<div class="check"><span>Social Watch API</span><b id="apiStatus" class="wait">Checking…</b></div>
+<div class="check"><span>Email sign-in</span><b id="emailStatus" class="wait">Checking…</b></div>
+<div class="check"><span>Social integrations</span><b id="socialStatus" class="wait">Checking…</b></div>
+</div>
+</section>
+<h2>Your shortcuts</h2>
+<section class="links">
+<a class="tile" href="https://www.socialwatch.net/" target="_blank" rel="noopener"><span class="ico">🌐</span><span><b>Open website</b><small>View the public SocialWatch site</small></span></a>
+<a class="tile" href="https://www.socialwatch.net/app.html" target="_blank" rel="noopener"><span class="ico">▦</span><span><b>Workspace preview</b><small>Open the Social Watch app</small></span></a>
+<a class="tile" href="https://publishers.monetag.com/statistics" target="_blank" rel="noopener"><span class="ico">📊</span><span><b>Monetag statistics</b><small>Impressions and earnings</small></span></a>
+<a class="tile" href="https://publishers.monetag.com/sites/list" target="_blank" rel="noopener"><span class="ico">📣</span><span><b>Monetag websites</b><small>Website verification and ad zones</small></span></a>
+<a class="tile" href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span class="ico">☁</span><span><b>Cloudflare</b><small>Workers, domains, and service settings</small></span></a>
+<a class="tile" href="https://github.com/bee46230-coder/Social-watch/actions" target="_blank" rel="noopener"><span class="ico">⚙</span><span><b>Deployment history</b><small>Builds and deployment results</small></span></a>
+</section>
+<div class="note"><b>Security:</b> This is a shortcut app, not a privileged admin console. It stores no passwords or API keys. Monetag, Cloudflare, and GitHub will ask you to sign in to their own accounts. The current Social Watch app is an early-access preview; it does not yet provide owner-only traffic analytics or social-account monitoring.</div>
+<div class="installrow"><p>Install this control center on your Android home screen for one-tap access.</p><button class="install" id="install" type="button" hidden>Install app</button></div>
+<footer>Social Watch · private credentials stay with their providers</footer>
+</main>
+<script>
+const API="https://social-watch-api.bee46230.workers.dev/api/health";
+function set(id,label,good){const el=document.getElementById(id);el.textContent=label;el.className=good?"ok":"wait";}
+async function refresh(){const s=document.getElementById("siteStatus");s.textContent="Checking…";s.className="wait";try{const r=await fetch("/",{method:"HEAD",cache:"no-store"});set("siteStatus",r.ok?"Online":"HTTP "+r.status,r.ok);}catch{set("siteStatus","Could not check",false);}
+try{const r=await fetch(API,{cache:"no-store"});const d=await r.json();set("apiStatus",d.ok&&d.database==="connected"?"Online · database connected":"Needs attention",Boolean(d.ok&&d.database==="connected"));set("emailStatus",d.email_auth_configured?"Configured":"Not configured",Boolean(d.email_auth_configured));set("socialStatus",d.social_integrations_enabled?"Enabled":"Not connected",Boolean(d.social_integrations_enabled));}catch{set("apiStatus","Could not check",false);set("emailStatus","Unknown",false);set("socialStatus","Unknown",false);}}
+document.getElementById("refresh").addEventListener("click",refresh);refresh();
+let installPrompt;window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();installPrompt=e;document.getElementById("install").hidden=false;});
+document.getElementById("install").addEventListener("click",async()=>{if(!installPrompt)return;installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;document.getElementById("install").hidden=true;});
+</script>
+</body>
+</html>

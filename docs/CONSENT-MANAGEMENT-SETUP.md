@@ -12,7 +12,7 @@ Status date: 2026-11-27
 
 ## Google-supported CMP path
 
-Google's publisher guidance says personalized ads to users in the EEA, UK, and Switzerland require a Google-certified CMP that integrates with the IAB Transparency and Consent Framework (TCF). Google's own CMP (TCF CMP ID 300) is certified for web and app. The AdSense Privacy & messaging European-regulations message is therefore the preferred first route; a separate paid CMP subscription is not required just to use Google's own CMP.
+Google's publisher guidance says personalized ads to users in the EEA, UK, and Switzerland require a Google-certified CMP that integrates with the IAB Transparency and Consent Framework (TCF). Google's own CMP is certified for web and app (TCF CMP ID 300). The AdSense Privacy & messaging European-regulations message is therefore the preferred first route; a separate paid CMP subscription is not required just to use Google's own CMP.
 
 Account-owner steps:
 
@@ -40,7 +40,9 @@ Google's official setup instructions:
 
 ## AdSense Policy Center issue remains separate
 
-The account's exact policy issue has not yet been retrieved. The previously received Google email only said the site was not ready and did not specify the violation. After account access is available, open **Policy center**, select the row for `socialwatch.net`, choose **Fix** in the Action column, and read the **Issue details** page. Do not click any confirmation that claims an issue is fixed until the underlying issue has actually been corrected.
+The account's exact policy issue has not yet been retrieved. The previously received Google email only said the site was not ready and did not specify the violation. Google's current help article lists possible restricted-ad-personalization issue labels including **No CMP**, **CMP not certified**, **Low coverage**, and **TCF errors**. These are diagnostic possibilities, not a statement that any one is the user's actual violation. Google says a newly adopted certified CMP may take up to 48 hours to clear a related Policy Center issue after correct implementation.
+
+After account access is available, open **Policy center**, select the row for `socialwatch.net`, choose **Fix** in the Action column, and read the **Issue details** page. Do not click any confirmation that claims an issue is fixed until the underlying issue has actually been corrected.
 
 ## Current boundary
 

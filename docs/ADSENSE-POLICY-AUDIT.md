@@ -6,6 +6,14 @@ Scope: live public pages were fetched on 2026-11-27. This is a site-content audi
 
 The text the owner supplied is the general Google Publisher Policies reference page. It is not a site-specific Policy Center enforcement or a personalized violation notice. The actual affected site/page, issue label, and enforcement status remain unknown until the account Policy Center details are supplied.
 
+## New finding: ads.txt
+
+The live URL https://www.socialwatch.net/ads.txt was fetched successfully and currently returns exactly:
+
+`google.com, pub-2019409179351222, DIRECT, f08c47fec0942fa0`
+
+This matches the known AdSense publisher ID. The AdSense Sites screen pasted by the owner says its last crawl was Nov 26, 2026 at 8:20 PM EST and still reports "Not found." This is likely a crawl/status refresh delay or a discrepancy between Google's crawler and the current live response; it is not proof that the publisher ID is missing. Google says ads.txt status can take a few days to update and, for low-request sites, up to a month. Recheck the URL and AdSense status after recrawl; if it remains Not found, use AdSense's "Fix now" / ads.txt snippet instructions and check crawler access, redirects, and exact root-domain response. Do not change the already matching line without a reason. Google describes ads.txt as highly recommended, not mandatory.
+
 ## Live-site findings
 
 - Homepage currently describes Social Watch as consent-first, says social connections and automated monitoring are not enabled, and expressly excludes covert monitoring, location tracking, passwords, private messages, and restricted data.
@@ -38,6 +46,7 @@ The text the owner supplied is the general Google Publisher Policies reference p
 - Google Publisher Policies: https://support.google.com/adsense/answer/10502938
 - Enabling dishonest behavior: https://support.google.com/publisherpolicies/answer/10436828
 - Google-served ads on screens without publisher-content: https://support.google.com/publisherpolicies/answer/11112688
+- Google ads.txt guide: https://support.google.com/adsense/answer/12171612
 - Understanding Policy Center issues and reviews: https://support.google.com/adsense/answer/10008391
 - Current site pages reviewed: https://www.socialwatch.net/ ; https://www.socialwatch.net/guide.html ; https://www.socialwatch.net/checklist.html ; https://www.socialwatch.net/privacy.html ; https://www.socialwatch.net/terms.html
 

@@ -14,6 +14,7 @@ export interface Env {
   PIPEDREAM_CLIENT_ID?: string;
   PIPEDREAM_CLIENT_SECRET?: string;
   PIPEDREAM_PROJECT_ID?: string;
+  PIPEDREAM_ENVIRONMENT?: string;
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -21,6 +22,7 @@ const digest=async(s:string)=>hex(await crypto.subtle.digest("SHA-256",new TextE
 const cookie=(r:Request,n:string)=>r.headers.get("cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="))?.slice(n.length+1)||"";
 const id=()=>crypto.randomUUID();
 const unix=()=>Math.floor(Date.now()/1000);
+const pipedreamEnv=(env:Env)=>env.PIPEDREAM_ENVIRONMENT==="production"?"production":"development";
 async function userFor(req:Request,env:Env){
  const token=cookie(req,"sw_session"); if(!token)return null;
  const row=await env.DB.prepare("SELECT u.id,u.email,u.display_name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.deleted_at IS NULL").bind(await digest(token),unix()).first<any>();
@@ -57,18 +59,48 @@ async function verifyCode(req:Request,env:Env,origin:string){
 }
 async function pipedreamAccessToken(env:Env){
  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return null;
- const r=await fetch("https://api.pipedream.com/v1/oauth/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({grant_type:"client_credentials",client_id:env.PIPEDREAM_CLIENT_ID,client_secret:env.PIPEDREAM_CLIENT_SECRET,scope:"connect:accounts:read connect:accounts:write"})});
- const d:any=await r.json().catch(()=>({}));if(!r.ok||!d.access_token)throw new Error("Pipedream authentication failed");return String(d.access_token);
+ const r=await fetch("https://api.pipedream.com/v1/oauth/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({grant_type:"client_credentials",client_id:env.PIPEDREAM_CLIENT_ID,client_secret:env.PIPEDREAM_CLIENT_SECRET})});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok||!d.access_token){const detail=d.error_description||d.error||d.message||"";throw new Error("Pipedream authentication failed ("+r.status+(detail?": "+detail:"")+")");}
+ return String(d.access_token);
 }
-async function pipedreamConnectLink(env:Env,userId:string){
+async function pipedreamApps(env:Env,query:string){
  const token=await pipedreamAccessToken(env);if(!token)return null;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":"production"},body:JSON.stringify({external_user_id:userId,allowed_origins:["https://www.socialwatch.net"],success_redirect_uri:"https://www.socialwatch.net/app.html?view=connections&pipedream=connected",error_redirect_uri:"https://www.socialwatch.net/app.html?view=connections&pipedream=error",expires_in:900})});
- const d:any=await r.json().catch(()=>({}));if(!r.ok||!d.connect_link_url)throw new Error("Pipedream could not create a connection link");return String(d.connect_link_url);
+ const url=new URL("https://api.pipedream.com/v1/connect/apps");
+ url.searchParams.set("limit","24");
+ if(query.trim())url.searchParams.set("q",query.trim());
+ const r=await fetch(url.toString(),{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok){const detail=d.message||d.error||"";throw new Error("Could not load Pipedream apps ("+r.status+(detail?": "+detail:"")+")");}
+ const items=Array.isArray(d.data)?d.data:(Array.isArray(d)?d:[]);
+ return items.map((a:any)=>({id:a.id,name_slug:a.name_slug,name:a.name||a.name_slug,auth_type:a.auth_type||"",img_src:a.img_src||"",description:a.description||""}));
+}
+async function pipedreamConnectLink(env:Env,userId:string,appSlug:string,requestOrigin:string){
+ const token=await pipedreamAccessToken(env);if(!token)return null;
+ const allowedOrigins=Array.from(new Set([env.APP_ORIGIN,"https://www.socialwatch.net","https://socialwatch.net"].filter(Boolean)));
+ const redirectBase=(requestOrigin===env.APP_ORIGIN||requestOrigin==="https://socialwatch.net"||requestOrigin==="https://www.socialwatch.net")?requestOrigin:env.APP_ORIGIN;
+ const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":pipedreamEnv(env)},body:JSON.stringify({external_user_id:userId,app_id:appSlug,allowed_origins:allowedOrigins,success_redirect_uri:redirectBase+"/app.html?view=connections&pipedream=connected&app="+encodeURIComponent(appSlug),error_redirect_uri:redirectBase+"/app.html?view=connections&pipedream=error&app="+encodeURIComponent(appSlug),expires_in:900})});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok||!d.connect_link_url){const detail=d.message||d.error||"";throw new Error("Pipedream could not create a connection link ("+r.status+(detail?": "+detail:"")+")");}
+ const linkUrl=new URL(String(d.connect_link_url));
+ linkUrl.searchParams.set("app",appSlug);
+ return linkUrl.toString();
 }
 async function pipedreamAccounts(env:Env,userId:string){
  const token=await pipedreamAccessToken(env);if(!token)return null;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId)+"/accounts",{headers:{"authorization":"Bearer "+token,"x-pd-environment":"production"}});
- const d:any=await r.json().catch(()=>({}));if(!r.ok)throw new Error("Could not load connected accounts from Pipedream");return Array.isArray(d)?d:(Array.isArray(d.data)?d.data:[]);
+ const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId)+"/accounts",{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok){const detail=d.message||d.error||"";throw new Error("Could not load connected accounts from Pipedream ("+r.status+(detail?": "+detail:"")+")");}
+ return Array.isArray(d)?d:(Array.isArray(d.data)?d.data:[]);
+}
+async function pipedreamDeleteAccount(env:Env,userId:string,accountId:string){
+ const accounts=await pipedreamAccounts(env,userId);if(!accounts)return null;
+ const owns=accounts.some((a:any)=>String(a.id)===accountId);
+ if(!owns)return false;
+ const token=await pipedreamAccessToken(env);if(!token)return null;
+ const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Could not disconnect account ("+r.status+(detail?": "+detail:"")+")");}
+ return true;
 }
 async function stripeWebhook(req:Request,env:Env){
  if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
@@ -94,11 +126,12 @@ async function stripeWebhook(req:Request,env:Env){
  return json({received:true});
 }
 export default {async fetch(req:Request,env:Env):Promise<Response>{
- const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net")?origin:"";
+ const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net"||origin==="https://www.socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
- if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && origin!==env.APP_ORIGIN && origin!=="https://socialwatch.net")return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
+ if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
+ if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
+ if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),pipedream_environment:pipedreamEnv(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});}
@@ -117,7 +150,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:false}},200,allowed);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
@@ -142,7 +175,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0},message:"Social Watch sharing grants and locally stored connections were revoked. No provider accounts are currently connected, so no external provider token revocation was needed."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0},message:"Social Watch sharing grants and locally stored connections were revoked."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);
@@ -163,15 +196,30 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   ]);
   return json({ok:true,message:"Your Social Watch account and associated workspace data have been deleted."},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});
  }
+ if(u.pathname==="/api/connections/pipedream/apps"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",apps:[]},503,allowed);
+  try{const apps=await pipedreamApps(env,u.searchParams.get("q")||"");return json({apps:apps||[],environment:pipedreamEnv(env)},200,allowed)}catch(e){return json({error:"pipedream_apps_unavailable",message:e instanceof Error?e.message:"Could not load Pipedream apps"},502,allowed)}
+ }
  if(u.pathname==="/api/connections/pipedream/link"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",message:"Pipedream Connect is not configured yet. The owner must add the production OAuth client ID and secret to Worker secrets."},503,allowed);
-  try{const url=await pipedreamConnectLink(env,user.id);return json({url},200,allowed)}catch(e){return json({error:"pipedream_connect_unavailable",message:e instanceof Error?e.message:"Pipedream connection setup failed"},502,allowed)}
+  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",message:"Pipedream Connect is not configured yet. The owner must add the OAuth client ID and secret to Worker secrets."},503,allowed);
+  const body=await req.json().catch(()=>({}));
+  const appSlug=String(body.app||"").trim().toLowerCase();
+  if(!/^[a-z0-9_-]{1,80}$/.test(appSlug))return json({error:"app_required",message:"Choose a platform/app first before connecting."},400,allowed);
+  try{const url=await pipedreamConnectLink(env,user.id,appSlug,origin);return json({url,app:appSlug,environment:pipedreamEnv(env)},200,allowed)}catch(e){return json({error:"pipedream_connect_unavailable",message:e instanceof Error?e.message:"Pipedream connection setup failed"},502,allowed)}
  }
  if(u.pathname==="/api/connections/pipedream/accounts"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",accounts:[]},503,allowed);
-  try{const accounts=await pipedreamAccounts(env,user.id);return json({accounts:(accounts||[]).map((a:any)=>({id:a.id,name:a.name||a.app?.name||a.app?.name_slug||"Connected account",app:a.app?.name||a.app?.name_slug||"App",healthy:a.healthy!==false,authorized_scopes:Array.isArray(a.authorized_scopes)?a.authorized_scopes:[],created_at:a.created_at}))},200,allowed)}catch(e){return json({error:"pipedream_accounts_unavailable",message:e instanceof Error?e.message:"Could not load accounts"},502,allowed)}
+  try{const accounts=await pipedreamAccounts(env,user.id);return json({environment:pipedreamEnv(env),accounts:(accounts||[]).map((a:any)=>({id:a.id,name:a.name||a.app?.name||a.app?.name_slug||"Connected account",app:a.app?.name||a.app?.name_slug||"App",app_slug:a.app?.name_slug||"",healthy:a.healthy!==false,authorized_scopes:Array.isArray(a.authorized_scopes)?a.authorized_scopes:[],created_at:a.created_at}))},200,allowed)}catch(e){return json({error:"pipedream_accounts_unavailable",message:e instanceof Error?e.message:"Could not load accounts"},502,allowed)}
+ }
+ if(u.pathname.startsWith("/api/connections/pipedream/accounts/")&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured"},503,allowed);
+  const accountId=decodeURIComponent(u.pathname.slice("/api/connections/pipedream/accounts/".length));
+  if(!/^[a-zA-Z0-9_-]{4,80}$/.test(accountId))return json({error:"invalid_account_id"},400,allowed);
+  try{const removed=await pipedreamDeleteAccount(env,user.id,accountId);if(removed===false)return json({error:"account_not_found"},404,allowed);return json({ok:true},200,allowed)}catch(e){return json({error:"pipedream_disconnect_failed",message:e instanceof Error?e.message:"Could not disconnect account"},502,allowed)}
  }
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){

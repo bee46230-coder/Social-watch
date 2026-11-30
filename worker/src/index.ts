@@ -101,6 +101,50 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   ]);
   return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:false}},200,allowed);
  }
+
+ if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const [workspaces,members,grants,connections,observations,evidence,alerts,audit,subscription]=await Promise.all([
+   env.DB.prepare("SELECT id,name,created_at FROM workspaces WHERE owner_user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT workspace_id,user_id,role,consent_status,consented_at,revoked_at FROM workspace_members WHERE user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
+   env.DB.prepare("SELECT id,grantor_user_id,grantee_user_id,workspace_id,scopes_json,status,created_at,revoked_at FROM consent_grants WHERE grantor_user_id=? OR grantee_user_id=?").bind(user.id,user.id).all(),
+   env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=?").bind(user.id).all(),
+   env.DB.prepare("SELECT id,workspace_id,actor_user_id,provider,source_url,observed_at,captured_at,capture_method,payload_json,provenance_hash FROM observations WHERE actor_user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
+   env.DB.prepare("SELECT id,workspace_id,object_key,sha256,mime_type,captured_at,source_url,retention_until,created_at FROM evidence_items WHERE owner_user_id=?").bind(user.id).all(),
+   env.DB.prepare("SELECT id,rule_json,status,created_at,resolved_at FROM alerts WHERE user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT id,workspace_id,action,target_type,target_id,metadata_json,created_at FROM audit_events WHERE actor_user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT status,trial_end,current_period_end,updated_at FROM subscriptions WHERE user_id=?").bind(user.id).first()
+  ]);
+  return json({exported_at:new Date().toISOString(),format:"social-watch-account-export-v1",account:{id:user.id,email:user.email,display_name:user.display_name},workspaces:workspaces.results,memberships:members.results,consent_grants:grants.results,social_connections:connections.results,observations:observations.results,evidence_metadata:evidence.results,reminders:alerts.results,audit_events:audit.results,subscription:subscription||{status:"free"},notes:["Authentication secrets, session tokens, provider tokens, and payment credentials are intentionally excluded.","Evidence file contents are not currently stored by this service; this export includes metadata only."]},200,allowed,{"content-disposition":"attachment; filename= social-watch-account-export.json"});
+ }
+ if(u.pathname==="/api/privacy/revoke"&&req.method==="POST"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const results=await env.DB.batch([
+   env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
+   env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
+   env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
+  ]);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0},message:"Social Watch sharing grants and locally stored connections were revoked. No provider accounts are currently connected, so no external provider token revocation was needed."},200,allowed);
+ }
+ if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const body=await req.json().catch(()=>({}));
+  if(body.confirmation!=="DELETE"||String(body.email||"").trim().toLowerCase()!==String(user.email||"").toLowerCase())return json({error:"confirmation_required",message:"To permanently delete this account, confirm DELETE and provide the account email."},400,allowed);
+  await env.DB.batch([
+   env.DB.prepare("DELETE FROM workspaces WHERE owner_user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM observations WHERE actor_user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM evidence_items WHERE owner_user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM social_connections WHERE user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM consent_grants WHERE grantor_user_id=? OR grantee_user_id=?").bind(user.id,user.id),
+   env.DB.prepare("DELETE FROM workspace_members WHERE user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM alerts WHERE user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM audit_events WHERE actor_user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id),
+   env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(user.email),
+   env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id)
+  ]);
+  return json({ok:true,message:"Your Social Watch account and associated workspace data have been deleted."},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});
+ }
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);

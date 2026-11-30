@@ -7,7 +7,8 @@
   "vars": {
     "APP_ORIGIN": "https://www.socialwatch.net",
     "STRIPE_PRICE_ID": "price_1UfnAJ6V7DohW13jQD32IdFm",
-    "BILLING_ENABLED": "false"
+    "BILLING_ENABLED": "false",
+    "PIPEDREAM_PROJECT_ID": "proj_yesZrdx"
   },
   "d1_databases": [
     {

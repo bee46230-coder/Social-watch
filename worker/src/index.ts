@@ -156,6 +156,29 @@ async function pipedreamDeleteAccount(env:Env,userId:string,accountId:string){
  if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Could not disconnect account ("+r.status+(detail?": "+detail:"")+")");}
  return true;
 }
+async function pipedreamRevokeAllAccounts(env:Env,userId:string){
+ const accounts=await pipedreamAccounts(env,userId);
+ if(!accounts)return {configured:false,revoked:0};
+ const token=await pipedreamAccessToken(env);
+ if(!token)throw new Error("Pipedream credentials are unavailable.");
+ let revoked=0;
+ for(const account of accounts){
+  const accountId=String(account.id||"");
+  if(!accountId)continue;
+  const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+  if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Pipedream could not revoke every connected account ("+r.status+(detail?": "+detail:"")+")");}
+  revoked++;
+ }
+ return {configured:true,revoked};
+}
+async function pipedreamDeleteUser(env:Env,userId:string){
+ if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return {configured:false};
+ const token=await pipedreamAccessToken(env);
+ if(!token)throw new Error("Pipedream credentials are unavailable.");
+ const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Pipedream could not delete the external user ("+r.status+(detail?": "+detail:"")+")");}
+ return {configured:true};
+}
 
 const tiktokRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/tiktok/callback";
 function safeAppOrigin(raw:string,env:Env){
@@ -308,17 +331,20 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  }
  if(u.pathname==="/api/privacy/revoke"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
+  let pipedream:{configured:boolean,revoked:number}={configured:false,revoked:0};
+  try{pipedream=await pipedreamRevokeAllAccounts(env,user.id)}catch(e){return json({error:"external_revocation_failed",message:e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed."},502,allowed)}
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0},message:"Social Watch sharing grants and locally stored connections were revoked."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked},message:"External Pipedream accounts, Social Watch sharing grants, and locally stored connections were revoked."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   const body=await req.json().catch(()=>({}));
   if(body.confirmation!=="DELETE"||String(body.email||"").trim().toLowerCase()!==String(user.email||"").toLowerCase())return json({error:"confirmation_required",message:"To permanently delete this account, confirm DELETE and provide the account email."},400,allowed);
+  try{await pipedreamDeleteUser(env,user.id)}catch(e){return json({error:"external_account_deletion_failed",message:e instanceof Error?e.message:"Could not remove the external Pipedream user. Social Watch account data was not deleted."},502,allowed)}
   await env.DB.batch([
    env.DB.prepare("DELETE FROM workspaces WHERE owner_user_id=?").bind(user.id),
    env.DB.prepare("DELETE FROM observations WHERE actor_user_id=?").bind(user.id),

@@ -180,6 +180,32 @@ async function pipedreamDeleteUser(env:Env,userId:string){
  return {configured:true};
 }
 
+
+async function revokeTikTokAccessToken(env:Env,accessToken:string){
+ if(!tiktokClientKey(env)||!tiktokClientSecret(env))throw new Error("TikTok credentials are not configured; the external token was not revoked.");
+ if(!accessToken)throw new Error("TikTok access token is missing; the external token was not revoked.");
+ const r=await fetch("https://open.tiktokapis.com/v2/oauth/revoke/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded","cache-control":"no-cache"},body:new URLSearchParams({client_key:tiktokClientKey(env),client_secret:tiktokClientSecret(env),token:accessToken})});
+ const raw=await r.text();
+ let data:any={};
+ if(raw.trim()){try{data=JSON.parse(raw)}catch{data={error:"unparseable_response",error_description:raw.slice(0,300)}}}
+ if(!r.ok||data.error&&data.error!=="ok")throw new Error("TikTok token revocation failed ("+r.status+(data.error_description||data.error?": "+String(data.error_description||data.error).slice(0,300):"") + ").");
+ return true;
+}
+async function tiktokRevokeAllConnections(env:Env,userId:string){
+ const rows=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE user_id=? AND provider='tiktok' AND status='active'").bind(userId).all<any>();
+ const connections=rows.results||[];
+ if(connections.length&&(!tiktokClientKey(env)||!tiktokClientSecret(env)))throw new Error("TikTok credentials are unavailable; local TikTok permissions were not changed.");
+ let revoked=0;
+ for(const row of connections){
+  if(!row.token_ciphertext)throw new Error("An active TikTok connection has no stored access token; local permissions were not changed.");
+  let parsed:any;
+  try{parsed=JSON.parse(await decryptToken(tiktokClientSecret(env),String(row.token_ciphertext)))}catch{throw new Error("A stored TikTok token could not be decrypted; local permissions were not changed.");}
+  await revokeTikTokAccessToken(env,String(parsed?.access_token||""));
+  revoked++;
+ }
+ return {configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),revoked};
+}
+
 const tiktokRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/tiktok/callback";
 function safeAppOrigin(raw:string,env:Env){
  return (raw==="https://socialwatch.net"||raw==="https://www.socialwatch.net"||raw===env.APP_ORIGIN)?raw:(env.APP_ORIGIN||"https://www.socialwatch.net");
@@ -286,16 +312,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const cid=decodeURIComponent(u.pathname.slice("/api/connections/tiktok/accounts/".length));
   const row=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE id=? AND user_id=? AND provider='tiktok' AND status='active'").bind(cid,user.id).first<any>();
   if(!row)return json({error:"not_found"},404,allowed);
-  if(row.token_ciphertext&&tiktokClientKey(env)&&tiktokClientSecret(env)){
-   try{
-    const parsed=JSON.parse(await decryptToken(tiktokClientSecret(env),String(row.token_ciphertext)));
-    if(parsed?.access_token){
-     await fetch("https://open.tiktokapis.com/v2/oauth/revoke/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_key:tiktokClientKey(env),client_secret:tiktokClientSecret(env),token:String(parsed.access_token)})});
-    }
-   }catch{}
-  }
+  try{
+   if(!row.token_ciphertext)return json({error:"tiktok_token_missing",message:"The stored TikTok access token is missing. The local connection was left unchanged."},502,allowed);
+   const parsed=JSON.parse(await decryptToken(tiktokClientSecret(env),String(row.token_ciphertext)));
+   await revokeTikTokAccessToken(env,String(parsed?.access_token||""));
+  }catch(e){return json({error:"tiktok_disconnect_failed",message:e instanceof Error?e.message:"TikTok rejected the revocation. The local connection was left unchanged."},502,allowed)}
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
-  return json({ok:true},200,allowed);
+  return json({ok:true,external_revocation:"confirmed"},200,allowed);
  }
  if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);if(req.method==="POST")return json({error:"feature_unavailable",message:"New social-interaction observations are disabled in the current Social Watch preview. Existing records remain available through account export and privacy support."},410,allowed);return handleIntelligence(req,env,user,allowed);}
  if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
@@ -332,13 +355,17 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/api/privacy/revoke"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   let pipedream:{configured:boolean,revoked:number}={configured:false,revoked:0};
-  try{pipedream=await pipedreamRevokeAllAccounts(env,user.id)}catch(e){return json({error:"external_revocation_failed",message:e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed."},502,allowed)}
+  let tiktok:{configured:boolean,revoked:number}={configured:false,revoked:0};
+  try{
+   pipedream=await pipedreamRevokeAllAccounts(env,user.id);
+   tiktok=await tiktokRevokeAllConnections(env,user.id);
+  }catch(e){return json({error:"external_revocation_failed",message:(e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed.")+" If another provider was already revoked, that provider's remote revocation may have completed; retry to finish remaining connections."},502,allowed)}
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked},message:"External Pipedream accounts, Social Watch sharing grants, and locally stored connections were revoked."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked},message:"External Pipedream and TikTok authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);

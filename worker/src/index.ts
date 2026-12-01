@@ -373,7 +373,12 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!user)return json({error:"unauthorized"},401,allowed);
   const body=await req.json().catch(()=>({}));
   if(body.confirmation!=="DELETE"||String(body.email||"").trim().toLowerCase()!==String(user.email||"").toLowerCase())return json({error:"confirmation_required",message:"To permanently delete this account, confirm DELETE and provide the account email."},400,allowed);
-  try{await pipedreamDeleteUser(env,user.id)}catch(e){return json({error:"external_account_deletion_failed",message:e instanceof Error?e.message:"Could not remove the external Pipedream user. Social Watch account data was not deleted."},502,allowed)}
+  // Revoke TikTok tokens before removing local records; if either provider fails,
+  // retain the Social Watch account so the user can retry external cleanup.
+  try{
+   await tiktokRevokeAllConnections(env,user.id);
+   await pipedreamDeleteUser(env,user.id);
+  }catch(e){return json({error:"external_account_deletion_failed",message:(e instanceof Error?e.message:"Could not revoke all external authorizations. Social Watch account data was not deleted.")+" Any provider revocations already confirmed may have completed; retry account deletion to finish cleanup."},502,allowed)}
   await env.DB.batch([
    env.DB.prepare("DELETE FROM workspaces WHERE owner_user_id=?").bind(user.id),
    env.DB.prepare("DELETE FROM observations WHERE actor_user_id=?").bind(user.id),

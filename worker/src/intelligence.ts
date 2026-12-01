@@ -70,11 +70,13 @@ export async function handleIntelligence(req: Request, env: IntelligenceEnv, use
       try { p = JSON.parse(row.payload_json || "{}"); } catch {}
       const handle = String(p.counterpart_handle || "");
       if (!handle) continue;
-      const key = handle.toLowerCase();
-      if (!groups.has(key)) groups.set(key, { counterpart_handle: handle, interaction_count: 0, platforms: new Set<string>(), interaction_types: new Set<string>(), first_observed_at: row.observed_at, last_observed_at: row.observed_at, evidence: [] });
+      const provider = String(row.provider || "unknown").toLowerCase();
+      // Keep observations isolated by provider: identical handles across platforms are not identity evidence.
+      const key = provider + ":" + handle.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { counterpart_handle: handle, interaction_count: 0, provider, platforms: new Set<string>([provider]), interaction_types: new Set<string>(), first_observed_at: row.observed_at, last_observed_at: row.observed_at, evidence: [] });
       const g = groups.get(key);
       g.interaction_count++;
-      g.platforms.add(row.provider || "unknown");
+      g.platforms.add(provider);
       g.interaction_types.add(p.interaction_type || "unknown");
       if (row.observed_at < g.first_observed_at) g.first_observed_at = row.observed_at;
       if (row.observed_at > g.last_observed_at) g.last_observed_at = row.observed_at;
@@ -82,15 +84,14 @@ export async function handleIntelligence(req: Request, env: IntelligenceEnv, use
     }
     const patterns = [...groups.values()].map(g => {
       const platforms = [...g.platforms], types = [...g.interaction_types];
-      const confidence = g.interaction_count >= 5 && platforms.length >= 2 ? "repeated_cross_platform_observations" :
-        g.interaction_count >= 2 ? "repeated_single_or_multi_platform_observations" : "single_observation";
-      return { ...g, platforms, interaction_types: types, confidence, interpretation: platforms.length > 1
-        ? "The same submitted handle appears in observations on multiple platforms. This is a string match, not proof that the accounts belong to the same person."
-        : "Observations exist for this submitted handle. This does not establish identity, relationship, intent, or private contact." };
+      const confidence = g.interaction_count >= 5 ? "repeated_observations_same_platform" :
+        g.interaction_count >= 2 ? "repeated_observations_same_platform" : "single_observation";
+      return { ...g, platforms, interaction_types: types, confidence,
+        interpretation: "These are owner-submitted observations for a handle on this platform only. Social Watch does not match handles across platforms or infer identity, relationships, intent, or private contact." };
     }).sort((a,b)=>b.interaction_count-a.interaction_count);
     return respond({ generated_at: new Date().toISOString(), observation_count: (rows.results || []).length, patterns, methodology: {
       basis: "owner-submitted public source references",
-      identity_resolution: "exact normalized handle string only",
+      identity_resolution: "no cross-platform identity resolution; groups are isolated by platform and normalized handle",
       verification: "source links are not independently fetched or verified",
       limitations: ["No private messages or private account data are collected.", "A matching handle is not identity proof.", "Interaction patterns do not establish a personal relationship or intent."]
     } }, 200, origin);

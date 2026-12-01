@@ -71,6 +71,8 @@ async function authIpLimited(req:Request,env:Env,action:string,limit:number,wind
  if(!ip)return false;
  const key=await digest("social-watch-auth-ip-v1:"+ip);
  const now=unix(),cutoff=now-windowSeconds;
+ // Expire pseudonymous rate-limit identifiers after 24 hours without activity.
+ await env.DB.prepare("DELETE FROM auth_ip_rate_limits WHERE window_started<?").bind(now-86400).run();
  const row=await env.DB.prepare(`INSERT INTO auth_ip_rate_limits(ip_hash,action,window_started,count)
   VALUES(?,?,?,1)
   ON CONFLICT(ip_hash,action) DO UPDATE SET
@@ -272,7 +274,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
   return json({ok:true},200,allowed);
  }
- if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);return handleIntelligence(req,env,user,allowed);}
+ if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);if(req.method==="POST")return json({error:"feature_unavailable",message:"New social-interaction observations are disabled in the current Social Watch preview. Existing records remain available through account export and privacy support."},410,allowed);return handleIntelligence(req,env,user,allowed);}
  if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   const adminEmail=(env.ADMIN_EMAIL||"").trim().toLowerCase();

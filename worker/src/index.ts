@@ -66,7 +66,21 @@ async function userFor(req:Request,env:Env){
  return row||null;
 }
 function validEmail(e:string){return e.length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)}
+async function authIpLimited(req:Request,env:Env,action:string,limit:number,windowSeconds:number){
+ const ip=req.headers.get("CF-Connecting-IP")||"";
+ if(!ip)return false;
+ const key=await digest("social-watch-auth-ip-v1:"+ip);
+ const now=unix(),cutoff=now-windowSeconds;
+ const row=await env.DB.prepare(`INSERT INTO auth_ip_rate_limits(ip_hash,action,window_started,count)
+  VALUES(?,?,?,1)
+  ON CONFLICT(ip_hash,action) DO UPDATE SET
+   window_started=CASE WHEN auth_ip_rate_limits.window_started<=? THEN excluded.window_started ELSE auth_ip_rate_limits.window_started END,
+   count=CASE WHEN auth_ip_rate_limits.window_started<=? THEN 1 ELSE auth_ip_rate_limits.count+1 END
+  RETURNING count`).bind(key,action,now,cutoff,cutoff).first<any>();
+ return Number(row?.count||0)>limit;
+}
 async function requestCode(req:Request,env:Env,origin:string){
+ if(await authIpLimited(req,env,"request_code",10,3600))return json({error:"too_many_requests",message:"Too many sign-in requests. Please try again later."},429,origin);
  if(!env.RESEND_API_KEY||!env.AUTH_FROM_EMAIL)return json({error:"email_auth_not_configured",message:"Email sign-in is not enabled until the mail provider is configured."},503,origin);
  const body=await req.json().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();
  if(!validEmail(email))return json({error:"invalid_email"},400,origin);
@@ -79,6 +93,7 @@ async function requestCode(req:Request,env:Env,origin:string){
  return json({ok:true,message:"If this address can receive sign-in mail, a code is on its way."},200,origin);
 }
 async function verifyCode(req:Request,env:Env,origin:string,u:URL){
+ if(await authIpLimited(req,env,"verify_code",20,900))return json({error:"too_many_attempts",message:"Too many verification attempts. Please wait before trying again."},429,origin);
  const body=await req.json().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();const code=String(body.code||"").trim();
  if(!validEmail(email)||!/^\d{6}$/.test(code))return json({error:"invalid_code"},400,origin);
  const row=await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_codes WHERE email=?").bind(email).first<any>();

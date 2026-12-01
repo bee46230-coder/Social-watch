@@ -15,14 +15,45 @@ export interface Env {
   PIPEDREAM_CLIENT_SECRET?: string;
   PIPEDREAM_PROJECT_ID?: string;
   PIPEDREAM_ENVIRONMENT?: string;
+  TIKTOK_CLIENT_KEY?: string;
+  TIKTOK_CLIENT_SECRET?: string;
+  TIKTOK_SCOPES?: string;
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
+const unhex=(s:string)=>{const out=new Uint8Array(s.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(s.slice(i*2,i*2+2),16);return out;};
 const digest=async(s:string)=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
 const cookie=(r:Request,n:string)=>r.headers.get("cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="))?.slice(n.length+1)||"";
 const id=()=>crypto.randomUUID();
 const unix=()=>Math.floor(Date.now()/1000);
 const pipedreamEnv=(env:Env)=>env.PIPEDREAM_ENVIRONMENT==="production"?"production":"development";
+const cookieDomainAttr=(u:URL)=>(u.hostname==="socialwatch.net"||u.hostname==="www.socialwatch.net")?"; Domain=socialwatch.net":"";
+
+async function aesKey(secret:string){
+ const raw=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("sw-token-v1:"+secret));
+ return crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt","decrypt"]);
+}
+async function encryptToken(secret:string,plaintext:string){
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const key=await aesKey(secret);
+ const ct=await crypto.subtle.encrypt({name:"AES-GCM",iv},key,new TextEncoder().encode(plaintext));
+ return "v1:"+hex(iv.buffer)+":"+hex(ct);
+}
+async function decryptToken(secret:string,stored:string){
+ if(!stored||!stored.startsWith("v1:"))return "";
+ const [,ivHex,ctHex]=stored.split(":");
+ if(!ivHex||!ctHex)return "";
+ const key=await aesKey(secret);
+ const pt=await crypto.subtle.decrypt({name:"AES-GCM",iv:unhex(ivHex)},key,unhex(ctHex));
+ return new TextDecoder().decode(pt);
+}
+async function hmacHex(secret:string,msg:string){
+ const key=await crypto.subtle.importKey("raw",new TextEncoder().encode(secret),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+ return hex(await crypto.subtle.sign("HMAC",key,new TextEncoder().encode(msg)));
+}
+const b64u=(s:string)=>btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const unb64u=(s:string)=>atob(s.replace(/-/g,"+").replace(/_/g,"/"));
+
 async function userFor(req:Request,env:Env){
  const token=cookie(req,"sw_session"); if(!token)return null;
  const row=await env.DB.prepare("SELECT u.id,u.email,u.display_name FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND u.deleted_at IS NULL").bind(await digest(token),unix()).first<any>();
@@ -41,7 +72,7 @@ async function requestCode(req:Request,env:Env,origin:string){
  if(!sent.ok){await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();return json({error:"email_delivery_failed"},502,origin);}
  return json({ok:true,message:"If this address can receive sign-in mail, a code is on its way."},200,origin);
 }
-async function verifyCode(req:Request,env:Env,origin:string){
+async function verifyCode(req:Request,env:Env,origin:string,u:URL){
  const body=await req.json().catch(()=>({}));const email=String(body.email||"").trim().toLowerCase();const code=String(body.code||"").trim();
  if(!validEmail(email)||!/^\d{6}$/.test(code))return json({error:"invalid_code"},400,origin);
  const row=await env.DB.prepare("SELECT code_hash,expires_at,attempts FROM auth_codes WHERE email=?").bind(email).first<any>();
@@ -55,7 +86,7 @@ async function verifyCode(req:Request,env:Env,origin:string){
  const workspace=await env.DB.prepare("SELECT id FROM workspaces WHERE owner_user_id=? LIMIT 1").bind(user.id).first<any>();
  if(!workspace){const wid=id();await env.DB.prepare("INSERT INTO workspaces(id,owner_user_id,name) VALUES(?,?,?)").bind(wid,user.id,"My workspace").run();await env.DB.prepare("INSERT OR IGNORE INTO workspace_members(workspace_id,user_id,role,consent_status,consented_at) VALUES(?,?,'owner','active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(wid,user.id).run();}
  const token=crypto.randomUUID()+crypto.randomUUID();await env.DB.prepare("INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)").bind(await digest(token),user.id,unix()+60*60*24*30).run();
- return json({ok:true,user:{id:user.id,email:user.email,display_name:user.display_name}},200,origin,{"set-cookie":"sw_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000"});
+ return json({ok:true,user:{id:user.id,email:user.email,display_name:user.display_name}},200,origin,{"set-cookie":"sw_session="+token+"; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=2592000"+cookieDomainAttr(u)});
 }
 async function pipedreamAccessToken(env:Env){
  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return null;
@@ -102,6 +133,67 @@ async function pipedreamDeleteAccount(env:Env,userId:string,accountId:string){
  if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Could not disconnect account ("+r.status+(detail?": "+detail:"")+")");}
  return true;
 }
+
+const tiktokRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/tiktok/callback";
+function safeAppOrigin(raw:string,env:Env){
+ return (raw==="https://socialwatch.net"||raw==="https://www.socialwatch.net"||raw===env.APP_ORIGIN)?raw:(env.APP_ORIGIN||"https://www.socialwatch.net");
+}
+async function tiktokStart(req:Request,env:Env,u:URL,user:any){
+ const backOrigin=safeAppOrigin(u.origin,env);
+ if(!user)return Response.redirect(backOrigin+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent("Sign in first, then connect TikTok."),302);
+ if(!env.TIKTOK_CLIENT_KEY||!env.TIKTOK_CLIENT_SECRET)return Response.redirect(backOrigin+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent("TikTok keys are not saved in Cloudflare Secrets yet."),302);
+ const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
+ const sig=await hmacHex(env.TIKTOK_CLIENT_SECRET,payload);
+ const state=payload+"."+sig;
+ const scopes=(env.TIKTOK_SCOPES||"user.info.basic").trim();
+ const auth=new URL("https://www.tiktok.com/v2/auth/authorize/");
+ auth.searchParams.set("client_key",env.TIKTOK_CLIENT_KEY);
+ auth.searchParams.set("scope",scopes);
+ auth.searchParams.set("response_type","code");
+ auth.searchParams.set("redirect_uri",tiktokRedirectUri(env));
+ auth.searchParams.set("state",state);
+ return new Response(null,{status:302,headers:{location:auth.toString(),"cache-control":"no-store","set-cookie":"sw_tiktok_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u)}});
+}
+async function tiktokCallback(req:Request,env:Env,u:URL){
+ const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";
+ const clearCookie="sw_tiktok_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);
+ const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:{location:originBase+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});
+ if(!env.TIKTOK_CLIENT_KEY||!env.TIKTOK_CLIENT_SECRET)return fail(fallbackOrigin,"TikTok keys are not configured in Cloudflare.");
+ const errParam=u.searchParams.get("error")||u.searchParams.get("error_description");
+ const code=u.searchParams.get("code")||"";
+ const state=u.searchParams.get("state")||"";
+ const stateCookie=cookie(req,"sw_tiktok_state");
+ if(!state||!stateCookie||state!==stateCookie)return fail(fallbackOrigin,"TikTok security check expired. Please click Connect TikTok again.");
+ const [payload,sig]=state.split(".");
+ if(!payload||!sig)return fail(fallbackOrigin,"Invalid TikTok state.");
+ const expectedSig=await hmacHex(env.TIKTOK_CLIENT_SECRET,payload);
+ if(sig!==expectedSig)return fail(fallbackOrigin,"Invalid TikTok signature.");
+ let parsed:any;try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid TikTok state payload.");}
+ const backOrigin=safeAppOrigin(String(parsed?.o||""),env);
+ if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"TikTok sign-in timed out. Please try again.");
+ if(errParam)return fail(backOrigin,String(errParam));
+ if(!code)return fail(backOrigin,"TikTok did not return an authorization code.");
+ const form=new URLSearchParams({client_key:env.TIKTOK_CLIENT_KEY,client_secret:env.TIKTOK_CLIENT_SECRET,code,grant_type:"authorization_code",redirect_uri:tiktokRedirectUri(env)});
+ const tr=await fetch("https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+ const td:any=await tr.json().catch(()=>({}));
+ if(!tr.ok||!td.access_token){
+  const msg=td.error_description||td.error||td.message||("TikTok token error ("+tr.status+")");
+  return fail(backOrigin,String(msg));
+ }
+ let subject=String(td.open_id||"tiktok_user");
+ try{
+  const ur=await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",{headers:{authorization:"Bearer "+td.access_token}});
+  const ud:any=await ur.json().catch(()=>({}));
+  const name=ud?.data?.user?.display_name;
+  if(name)subject=String(name)+(td.open_id?" ("+String(td.open_id).slice(0,8)+"…)":"");
+ }catch{}
+ const scopes=String(td.scope||"").split(",").map(s=>s.trim()).filter(Boolean);
+ const encrypted=await encryptToken(env.TIKTOK_CLIENT_SECRET,JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",open_id:td.open_id||"",expires_at:unix()+Number(td.expires_in||0)}));
+ await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='tiktok' AND status='active'").bind(String(parsed.u)).run();
+ await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,status,last_sync_at) VALUES(?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"tiktok",subject,JSON.stringify(scopes),encrypted).run();
+ return new Response(null,{status:302,headers:{location:backOrigin+"/app.html?view=connections&tiktok=connected","cache-control":"no-store","set-cookie":clearCookie}});
+}
+
 async function stripeWebhook(req:Request,env:Env){
  if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
  const raw=await req.text(),header=req.headers.get("stripe-signature")||"";
@@ -125,145 +217,4 @@ async function stripeWebhook(req:Request,env:Env){
  }catch{await env.DB.prepare("DELETE FROM stripe_webhook_events WHERE event_id=?").bind(event.id).run();return json({error:"webhook_processing_failed"},500)}
  return json({received:true});
 }
-export default {async fetch(req:Request,env:Env):Promise<Response>{
- const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net"||origin==="https://www.socialwatch.net")?origin:"";
- if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
- if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
- if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
- if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),pipedream_environment:pipedreamEnv(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
- if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
- if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed);
- if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});}
- const user=await userFor(req,env);
- if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);return handleIntelligence(req,env,user,allowed);}
- if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const adminEmail=(env.ADMIN_EMAIL||"").trim().toLowerCase();
-  if(!adminEmail)return json({error:"admin_not_configured",message:"Owner admin access is not configured."},503,allowed);
-  if(String(user.email||"").toLowerCase()!==adminEmail)return json({error:"forbidden"},403,allowed);
-  const [users,workspaces,observations,connections,reminders,sessions]=await Promise.all([
-   env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM workspaces").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM observations").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM social_connections WHERE status='active'").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
-  ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)}},200,allowed);
- }
-
- if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const [workspaces,members,grants,connections,observations,evidence,alerts,audit,subscription]=await Promise.all([
-   env.DB.prepare("SELECT id,name,created_at FROM workspaces WHERE owner_user_id=? ORDER BY created_at").bind(user.id).all(),
-   env.DB.prepare("SELECT workspace_id,user_id,role,consent_status,consented_at,revoked_at FROM workspace_members WHERE user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
-   env.DB.prepare("SELECT id,grantor_user_id,grantee_user_id,workspace_id,scopes_json,status,created_at,revoked_at FROM consent_grants WHERE grantor_user_id=? OR grantee_user_id=?").bind(user.id,user.id).all(),
-   env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=?").bind(user.id).all(),
-   env.DB.prepare("SELECT id,workspace_id,actor_user_id,provider,source_url,observed_at,captured_at,capture_method,payload_json,provenance_hash FROM observations WHERE actor_user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
-   env.DB.prepare("SELECT id,workspace_id,object_key,sha256,mime_type,captured_at,source_url,retention_until,created_at FROM evidence_items WHERE owner_user_id=?").bind(user.id).all(),
-   env.DB.prepare("SELECT id,rule_json,status,created_at,resolved_at FROM alerts WHERE user_id=? ORDER BY created_at").bind(user.id).all(),
-   env.DB.prepare("SELECT id,workspace_id,action,target_type,target_id,metadata_json,created_at FROM audit_events WHERE actor_user_id=? ORDER BY created_at").bind(user.id).all(),
-   env.DB.prepare("SELECT status,trial_end,current_period_end,updated_at FROM subscriptions WHERE user_id=?").bind(user.id).first()
-  ]);
-  return json({exported_at:new Date().toISOString(),format:"social-watch-account-export-v1",account:{id:user.id,email:user.email,display_name:user.display_name},workspaces:workspaces.results,memberships:members.results,consent_grants:grants.results,social_connections:connections.results,observations:observations.results,evidence_metadata:evidence.results,reminders:alerts.results,audit_events:audit.results,subscription:subscription||{status:"free"},notes:["Authentication secrets, session tokens, provider tokens, and payment credentials are intentionally excluded.","Evidence file contents are not currently stored by this service; this export includes metadata only."]},200,allowed,{"content-disposition":"attachment; filename= social-watch-account-export.json"});
- }
- if(u.pathname==="/api/privacy/revoke"&&req.method==="POST"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const results=await env.DB.batch([
-   env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
-   env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
-   env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
-  ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0},message:"Social Watch sharing grants and locally stored connections were revoked."},200,allowed);
- }
- if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const body=await req.json().catch(()=>({}));
-  if(body.confirmation!=="DELETE"||String(body.email||"").trim().toLowerCase()!==String(user.email||"").toLowerCase())return json({error:"confirmation_required",message:"To permanently delete this account, confirm DELETE and provide the account email."},400,allowed);
-  await env.DB.batch([
-   env.DB.prepare("DELETE FROM workspaces WHERE owner_user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM observations WHERE actor_user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM evidence_items WHERE owner_user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM social_connections WHERE user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM consent_grants WHERE grantor_user_id=? OR grantee_user_id=?").bind(user.id,user.id),
-   env.DB.prepare("DELETE FROM workspace_members WHERE user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM alerts WHERE user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM audit_events WHERE actor_user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(user.id),
-   env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(user.email),
-   env.DB.prepare("DELETE FROM users WHERE id=?").bind(user.id)
-  ]);
-  return json({ok:true,message:"Your Social Watch account and associated workspace data have been deleted."},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"});
- }
- if(u.pathname==="/api/connections/pipedream/apps"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",apps:[]},503,allowed);
-  try{const apps=await pipedreamApps(env,u.searchParams.get("q")||"");return json({apps:apps||[],environment:pipedreamEnv(env)},200,allowed)}catch(e){return json({error:"pipedream_apps_unavailable",message:e instanceof Error?e.message:"Could not load Pipedream apps"},502,allowed)}
- }
- if(u.pathname==="/api/connections/pipedream/link"&&req.method==="POST"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",message:"Pipedream Connect is not configured yet. The owner must add the OAuth client ID and secret to Worker secrets."},503,allowed);
-  const body=await req.json().catch(()=>({}));
-  const appSlug=String(body.app||"").trim().toLowerCase();
-  if(!/^[a-z0-9_-]{1,80}$/.test(appSlug))return json({error:"app_required",message:"Choose a platform/app first before connecting."},400,allowed);
-  try{const url=await pipedreamConnectLink(env,user.id,appSlug,origin);return json({url,app:appSlug,environment:pipedreamEnv(env)},200,allowed)}catch(e){return json({error:"pipedream_connect_unavailable",message:e instanceof Error?e.message:"Pipedream connection setup failed"},502,allowed)}
- }
- if(u.pathname==="/api/connections/pipedream/accounts"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured",accounts:[]},503,allowed);
-  try{const accounts=await pipedreamAccounts(env,user.id);return json({environment:pipedreamEnv(env),accounts:(accounts||[]).map((a:any)=>({id:a.id,name:a.name||a.app?.name||a.app?.name_slug||"Connected account",app:a.app?.name||a.app?.name_slug||"App",app_slug:a.app?.name_slug||"",healthy:a.healthy!==false,authorized_scopes:Array.isArray(a.authorized_scopes)?a.authorized_scopes:[],created_at:a.created_at}))},200,allowed)}catch(e){return json({error:"pipedream_accounts_unavailable",message:e instanceof Error?e.message:"Could not load accounts"},502,allowed)}
- }
- if(u.pathname.startsWith("/api/connections/pipedream/accounts/")&&req.method==="DELETE"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return json({error:"pipedream_not_configured"},503,allowed);
-  const accountId=decodeURIComponent(u.pathname.slice("/api/connections/pipedream/accounts/".length));
-  if(!/^[a-zA-Z0-9_-]{4,80}$/.test(accountId))return json({error:"invalid_account_id"},400,allowed);
-  try{const removed=await pipedreamDeleteAccount(env,user.id,accountId);if(removed===false)return json({error:"account_not_found"},404,allowed);return json({ok:true},200,allowed)}catch(e){return json({error:"pipedream_disconnect_failed",message:e instanceof Error?e.message:"Could not disconnect account"},502,allowed)}
- }
- if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
- if(u.pathname==="/api/workspaces"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const rows=await env.DB.prepare("SELECT w.id,w.name,w.created_at,wm.role,wm.consent_status FROM workspaces w JOIN workspace_members wm ON wm.workspace_id=w.id WHERE wm.user_id=? AND wm.consent_status='active'").bind(user.id).all();
-  return json({workspaces:rows.results},200,allowed);
- }
- if(u.pathname==="/api/alerts"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const rows=await env.DB.prepare("SELECT id,rule_json,status,created_at,resolved_at FROM alerts WHERE user_id=? ORDER BY created_at DESC").bind(user.id).all();
-  return json({alerts:rows.results},200,allowed);
- }
- if(u.pathname==="/api/alerts"&&req.method==="POST"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const b=await req.json().catch(()=>({})),title=String(b.title||"").trim();
-  if(!title||title.length>100)return json({error:"invalid_alert_title"},400,allowed);
-  const aid=id(),rule=JSON.stringify({title,description:String(b.description||"").slice(0,500),kind:"manual"});await env.DB.prepare("INSERT INTO alerts(id,user_id,rule_json) VALUES(?,?,?)").bind(aid,user.id,rule).run();
-  return json({id:aid,status:"active"},201,allowed);
- }
- if(u.pathname.startsWith("/api/alerts/")&&req.method==="DELETE"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const aid=u.pathname.split("/").pop();await env.DB.prepare("DELETE FROM alerts WHERE id=? AND user_id=?").bind(aid,user.id).run();return json({ok:true},200,allowed);
- }
- if(u.pathname==="/api/billing/subscription"&&req.method==="GET"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  const sub=await env.DB.prepare("SELECT status,trial_end,current_period_end FROM subscriptions WHERE user_id=?").bind(user.id).first();
-  return json({subscription:sub||{status:"free"}},200,allowed);
- }
- if(u.pathname==="/api/billing/checkout"&&req.method==="POST"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(env.BILLING_ENABLED!=="true"||!env.STRIPE_SECRET_KEY||!env.STRIPE_PRICE_ID)return json({error:"billing_not_configured",message:"Checkout is paused until tax registrations and billing configuration are verified."},503,allowed);
-  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/?billing=cancel","customer_email":user.email});
-  const res=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
-  const data:any=await res.json();if(!res.ok)return json({error:"checkout_unavailable",detail:data.error?.message||"Stripe rejected checkout"},502,allowed);
-  return json({url:data.url},200,allowed);
- }
- if(u.pathname==="/api/billing/portal"&&req.method==="POST"){
-  if(!user)return json({error:"unauthorized"},401,allowed);
-  if(!env.STRIPE_SECRET_KEY)return json({error:"billing_not_configured"},503,allowed);
-  const sub=await env.DB.prepare("SELECT stripe_customer_id FROM subscriptions WHERE user_id=?").bind(user.id).first<any>();if(!sub?.stripe_customer_id)return json({error:"no_billing_customer"},404,allowed);
-  const form=new URLSearchParams({customer:sub.stripe_customer_id,return_url:env.APP_ORIGIN+"/?view=billing"});
-  const res=await fetch("https://api.stripe.com/v1/billing_portal/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
-  const data:any=await res.json();if(!res.ok)return json({error:"portal_unavailable"},502,allowed);return json({url:data.url},200,allowed);
- }
- if(u.pathname.startsWith("/api/"))return json({error:"not_found"},404,allowed);
- return json({error:"not_found"},404,allowed);
-}};
+export default {async fetch(req:Request,env:E

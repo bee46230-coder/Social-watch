@@ -201,6 +201,8 @@ async function tiktokRevokeAllConnections(env:Env,userId:string){
   let parsed:any;
   try{parsed=JSON.parse(await decryptToken(tiktokClientSecret(env),String(row.token_ciphertext)))}catch{throw new Error("A stored TikTok token could not be decrypted; local permissions were not changed.");}
   await revokeTikTokAccessToken(env,String(parsed?.access_token||""));
+  // Persist each confirmed provider revocation so a later failure can be safely retried.
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider='tiktok'").bind(row.id,userId).run();
   revoked++;
  }
  return {configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),revoked};

@@ -1,4 +1,4 @@
-import { handleIntelligence } from "./intelligence";
+wimport { handleIntelligence } from "./intelligence";
 export interface Env {
   APP_ORIGIN: string;
   DB: D1Database;

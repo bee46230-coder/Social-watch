@@ -5,6 +5,7 @@ export interface Env {
   ADMIN_EMAIL?: string;
   RESEND_API_KEY?: string;
   AUTH_FROM_EMAIL?: string;
+  OPENAI_API_KEY?: string;
   STRIPE_SECRET_KEY?: string;
   STRIPE_PRICE_ID?: string;
   BILLING_ENABLED?: string;
@@ -322,6 +323,20 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
   return json({ok:true,external_revocation:"confirmed"},200,allowed);
  }
+  if(u.pathname==="/api/intelligence/summary"&&req.method==="POST"){
+   if(!user)return json({error:"unauthorized"},401,allowed);
+   if(!env.OPENAI_API_KEY)return json({error:"openai_not_configured",message:"OpenAI is not configured on this Worker."},503,allowed);
+   const observations=await handleIntelligence(new Request(u.origin+"/api/intelligence/observations",{method:"GET"}),env,user,allowed);
+   if(!observations.ok)return json({error:"observations_unavailable"},observations.status,allowed);
+   const data:any=await observations.json();
+   const evidence=JSON.stringify({observation_count:data.observation_count,patterns:data.patterns,methodology:data.methodology}).slice(0,24000);
+   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"authorization":"Bearer "+env.OPENAI_API_KEY,"content-type":"application/json"},body:JSON.stringify({model:"gpt-5.4-mini",instructions:"You are Social Watch's evidence-summary assistant. Summarize only the supplied owner-submitted public-reference metadata. Clearly separate observed facts from cautious interpretations. State that records are unverified unless independently verified. Never infer identity, relationships, intent, private contact, or that matching handles across platforms belong to the same person. Do not invent facts. If evidence is sparse, say so. Keep the summary concise and include limitations.",input:"Create a concise, neutral summary of these Social Watch observations:\n"+evidence,max_output_tokens:500})});
+   const result:any=await response.json().catch(()=>({}));
+   if(!response.ok)return json({error:"openai_request_failed",message:"The AI summary service could not complete the request.",status:response.status},502,allowed);
+   const summary=String(result.output_text||((result.output||[]).flatMap((item:any)=>item.content||[]).map((part:any)=>part.text||"").join("\n"))||"").trim();
+   if(!summary)return json({error:"empty_ai_response"},502,allowed);
+   return json({ok:true,model:"gpt-5.4-mini",summary,generated_at:new Date().toISOString(),observation_count:data.observation_count,disclaimer:"AI-generated summary of unverified owner-submitted references; not identity verification or proof of relationships or intent."},200,allowed);
+  }
  if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);if(req.method==="POST")return json({error:"feature_unavailable",message:"New social-interaction observations are disabled in the current Social Watch preview. Existing records remain available through account export and privacy support."},410,allowed);return handleIntelligence(req,env,user,allowed);}
  if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);

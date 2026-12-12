@@ -14,7 +14,7 @@
     // OAuth client ID from Google Cloud (client IDs are not secret).
     // GOOGLE_CLIENT_SECRET must be set as a Worker secret, never here:
     //   npx wrangler secret put GOOGLE_CLIENT_SECRET --config worker/wrangler.jsonc
-    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_CLIENT_ID": "594335624077-89gacf56jk1ekcf1mcjps2ampv69i7l0.apps.googleusercontent.com",
     "GOOGLE_YOUTUBE_SCOPES": "https://www.googleapis.com/auth/youtube.readonly"
   },
   "d1_databases": [

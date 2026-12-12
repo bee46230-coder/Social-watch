@@ -9,7 +9,13 @@
     "STRIPE_PRICE_ID": "price_1UfnAJ6V7DohW13jQD32IdFm",
     "BILLING_ENABLED": "false",
     "PIPEDREAM_PROJECT_ID": "proj_yesZrdx",
-    "PIPEDREAM_ENVIRONMENT": "development"
+    "PIPEDREAM_ENVIRONMENT": "development",
+    // Free direct YouTube/Google OAuth. Replace GOOGLE_CLIENT_ID with the
+    // OAuth client ID from Google Cloud (client IDs are not secret).
+    // GOOGLE_CLIENT_SECRET must be set as a Worker secret, never here:
+    //   npx wrangler secret put GOOGLE_CLIENT_SECRET --config worker/wrangler.jsonc
+    "GOOGLE_CLIENT_ID": "",
+    "GOOGLE_YOUTUBE_SCOPES": "https://www.googleapis.com/auth/youtube.readonly"
   },
   "d1_databases": [
     {

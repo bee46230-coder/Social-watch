@@ -28,11 +28,11 @@ Users will see the provider name and source link for every returned item. Social
 
 | Provider | Implemented in code | Production authorization status / remaining owner step |
 |---|---|---|
-| Pipedream Connect (catalog platforms) | Apps/link/accounts/disconnect + UI | **Development environment.** Owner: complete Pipedream production setup/billing decision, set `PIPEDREAM_ENVIRONMENT=production`, redeploy, re-test. |
+| Pipedream Connect (catalog platforms) | Apps/link/accounts/disconnect + UI | **Development/testing only — production is a paid plan ($150/mo) Social Watch does not use.** Free route is direct provider OAuth (TikTok, YouTube). Only revisit if revenue covers it. |
 | TikTok (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, encrypted tokens | Keys configured per live health. Owner: verify production app review, approved scopes, production keys, redirect URI, domain verification in TikTok portal. |
 | Meta Facebook/Instagram (direct) | None (Pipedream catalog only) | No direct approval. Owner: business verification, supported use case, App Review. |
 | X (direct) | None (Pipedream catalog only) | No direct approval. Owner: developer terms/app setup + explicit spend approval for paid API credits. |
-| YouTube/Google (direct) | None (Pipedream catalog only) | No direct integration. Owner: Google Cloud project, enable Data API v3, restricted API key, quota/audit if needed. |
+| YouTube/Google (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, `youtube.readonly`, encrypted tokens, channel stats | **Implemented, free.** Owner: Google Cloud project, enable YouTube Data API v3, OAuth consent screen + Web client with redirect `https://www.socialwatch.net/api/connections/youtube/callback`, set `GOOGLE_CLIENT_ID` var + `GOOGLE_CLIENT_SECRET` Worker secret. Testing mode = listed test users only; verification required for general public. |
 | LinkedIn (direct) | None (Pipedream catalog only) | No direct approval. Owner: registered legal organization, verified Page super-admin, Community Management review. |
 | Reddit (direct) | None (Pipedream catalog only) | No direct integration. Owner: written commercial-use permission/contract first; ads/Reddit-content restriction must be resolved. |
 
@@ -54,11 +54,11 @@ Users will see the provider name and source link for every returned item. Social
 - API documentation: https://developers.google.com/youtube/v3
 - Quota and audit guidance: https://developers.google.com/youtube/data/guides/quota_and_compliance_audits
 - Developer policies: https://developers.google.com/youtube/terms/developer-policies
-- Proposed initial use: search public videos and retrieve public comments/comment threads for videos the user identifies, then filter/organize visible author interactions where API response fields support it.
-- Minimum scope: public Data API requests using an API key; OAuth scopes only if a later feature explicitly accesses the consenting account owner's own private/user-specific data.
+- Implemented use: the consenting account owner connects their own YouTube channel; Social Watch shows channel name/ID/handle and subscriber/video/view counts (`channels.list?mine=true`). Public video search/comments are NOT implemented.
+- Minimum scope: `https://www.googleapis.com/auth/youtube.readonly` only. No write/upload scopes.
 - Feasibility: public video search and video comment threads are available within documented API limits, but this is not a universal search engine for all comments across all YouTube videos. The official quota guide currently lists a default daily allocation of 100 `search.list` calls and 10,000 units for other endpoints; `commentThreads.list` costs 1 unit per call. This is a quota allowance, not a paid subscription. The API does not provide general access to every comment by arbitrary person across YouTube. Retrieving comment threads for a YouTube post (distinct from a video) remains a pilot limited to selected launch partners; do not build or promise it unless Google grants access. Quota extensions require a compliance audit. YouTube also restricts storage, display, and use of API data.
 - No-spend status: public-data requests can be designed around the default API quota using a restricted API key. Do not enable a paid billing account, request a quota extension, or authorize any charge. If Google Cloud requires billing for the selected setup, stop and ask the owner before proceeding.
-- Owner gate: owner creates/selects the Cloud project, enables YouTube Data API v3, creates a restricted API key for public data, and completes any audit/verification form that Google actually requires. Credentials go only into Cloudflare secrets.
+- Owner gate (free, exact steps): (1) Google Cloud Console → create/select project, no billing needed. (2) Enable YouTube Data API v3. (3) OAuth consent screen: External, app name Social Watch, homepage/privacy/terms URLs on socialwatch.net, scope `youtube.readonly`; add test users while in Testing (max 100), submit verification before general-public use. (4) Credentials → OAuth client ID → Web application, redirect URI exactly `https://www.socialwatch.net/api/connections/youtube/callback`. (5) `GOOGLE_CLIENT_ID` into `worker/wrangler.jsonc` vars; `GOOGLE_CLIENT_SECRET` only via `wrangler secret put`. (6) Apply migrations, deploy API, verify `/api/health` `youtube_configured: true`, test connect/disconnect. Quota audit only if default quota is exceeded.
 
 ### Meta — Facebook and Instagram
 
@@ -103,9 +103,10 @@ Users will see the provider name and source link for every returned item. Social
 - Public website and workspace are deployed at https://www.socialwatch.net and https://www.socialwatch.net/app.
 - Pipedream Connect is implemented end to end: app catalog search, connect-link creation, connected-account listing, and disconnect (`/api/connections/pipedream/*`), with workspace UI. Live health reports it enabled, in the **development** environment.
 - Direct TikTok OAuth is implemented end to end: start/callback with signed state, encrypted token storage in D1, account listing, and disconnect with TikTok token revocation (`/api/connections/tiktok/*`), with workspace UI. Live health reports TikTok configured; production app-review status must be verified by the owner in the TikTok portal.
-- Privacy export, consent revocation, and account deletion routes revoke Pipedream and TikTok connections.
+- Direct YouTube/Google OAuth is implemented end to end in code (`/api/connections/youtube/*`, `youtube.readonly`, encrypted tokens, channel stats, disconnect with Google token revocation, workspace UI); it becomes usable once the owner completes the free Google Cloud setup above — `youtube_configured` in `/api/health` reports whether keys are set.
+- Privacy export, consent revocation, and account deletion routes revoke Pipedream, TikTok, and YouTube connections.
 - The product's stated principles prohibit private-message access, password collection, covert monitoring, and unsupported relationship conclusions.
-- Still required before production claims: Pipedream production switch, TikTok production verification, managed token-key encryption + rotation, and each direct provider's approval below.
+- Still required before production claims: Google Cloud OAuth client + consent-screen verification for general users, TikTok production verification, managed token-key encryption + rotation, and each direct provider's approval below. Pipedream production is paid and intentionally not used.
 
 ## 5. Pre-submission consistency blockers
 
@@ -141,10 +142,10 @@ These cannot truthfully be completed by an assistant without the account holder'
 
 ## 8. Safe sequencing
 
-1. **Pipedream production switch** — owner completes Pipedream production requirements, sets `PIPEDREAM_ENVIRONMENT=production`, redeploys API Worker, re-tests connect/disconnect. This unblocks general-user connections through the catalog.
+1. **YouTube/Google free setup** — owner completes the Google Cloud steps above; deploy; test connect/disconnect as a test user; submit consent-screen verification for general users. Pipedream stays development/testing (paid production not used).
 2. **TikTok production verification** — owner confirms app review approval, production keys in Cloudflare secrets, approved scopes, redirect URI, and domain verification; submit review/demo if not approved.
 3. Meta — assess a narrow, actually supported consenting-account/Page use case; business verification + App Review; do not promise arbitrary public profile search.
-4. YouTube Data API v3 public search/comments — Cloud project + restricted API key within default quota; audit only if quota extension needed.
+4. Additional direct free providers as feasible; YouTube public search/comments only if a real feature needs it, within default quota.
 5. X public read/search access — only with explicit owner spend approval for API credits.
 6. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.
 7. LinkedIn — hold until the operator has a registered legal organization and verified organization Page.

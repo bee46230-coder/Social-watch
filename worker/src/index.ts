@@ -22,6 +22,9 @@ export interface Env {
   Tik_tok_client_key?: string;
   Tik_tok_secret?: string;
   TIKTOK_SCOPES?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GOOGLE_YOUTUBE_SCOPES?: string;
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -34,6 +37,7 @@ const pipedreamEnv=(env:Env)=>env.PIPEDREAM_ENVIRONMENT==="production"?"producti
 // Accept the legacy case-sensitive Cloudflare secret names without exposing their values.
 const tiktokClientKey=(env:Env)=>env.TIKTOK_CLIENT_KEY||env.Tik_tok_client_key||"";
 const tiktokClientSecret=(env:Env)=>env.TIKTOK_CLIENT_SECRET||env.Tik_tok_secret||"";
+const youtubeConfigured=(env:Env)=>Boolean(env.GOOGLE_CLIENT_ID&&env.GOOGLE_CLIENT_SECRET);
 const cookieDomainAttr=(u:URL)=>(u.hostname==="socialwatch.net"||u.hostname==="www.socialwatch.net")?"; Domain=socialwatch.net":"";
 
 async function aesKey(secret:string){
@@ -269,6 +273,107 @@ async function tiktokCallback(req:Request,env:Env,u:URL){
  return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&tiktok=connected","cache-control":"no-store","set-cookie":clearCookie}});
 }
 
+const youtubeRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/youtube/callback";
+const youtubeScopes=(env:Env)=>(env.GOOGLE_YOUTUBE_SCOPES||"https://www.googleapis.com/auth/youtube.readonly").trim();
+async function youtubeChannel(accessToken:string){
+ const url=new URL("https://www.googleapis.com/youtube/v3/channels");
+ url.searchParams.set("part","snippet,statistics");
+ url.searchParams.set("mine","true");
+ const r=await fetch(url.toString(),{headers:{authorization:"Bearer "+accessToken}});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error("YouTube channel lookup failed ("+r.status+(d?.error?.message?": "+String(d.error.message).slice(0,300):"")+").");
+ const ch=Array.isArray(d.items)?d.items[0]:null;
+ if(!ch)return null;
+ const stats=ch.statistics||{};
+ return {
+  channel_id:String(ch.id||""),
+  title:String(ch.snippet?.title||""),
+  custom_url:String(ch.snippet?.customUrl||""),
+  thumbnail_url:String(ch.snippet?.thumbnails?.default?.url||""),
+  subscriber_count:stats.hiddenSubscriberCount?null:(stats.subscriberCount??null),
+  hidden_subscriber_count:Boolean(stats.hiddenSubscriberCount),
+  video_count:stats.videoCount??null,
+  view_count:stats.viewCount??null,
+  fetched_at:new Date().toISOString()
+ };
+}
+async function youtubeRefresh(env:Env,refreshToken:string){
+ const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",refresh_token:refreshToken,grant_type:"refresh_token"})});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok||!d.access_token)throw new Error("Google token refresh failed ("+r.status+(d.error_description||d.error?": "+String(d.error_description||d.error).slice(0,300):"")+").");
+ return d;
+}
+async function revokeYouTubeToken(env:Env,token:string){
+ if(!youtubeConfigured(env))throw new Error("Google credentials are not configured; the external token was not revoked.");
+ if(!token)throw new Error("YouTube token is missing; the external token was not revoked.");
+ const r=await fetch("https://oauth2.googleapis.com/revoke",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({token})});
+ if(!r.ok){const d:any=await r.json().catch(()=>({}));throw new Error("Google token revocation failed ("+r.status+(d.error_description||d.error?": "+String(d.error_description||d.error).slice(0,300):"")+").");}
+ return true;
+}
+async function youtubeRevokeAllConnections(env:Env,userId:string){
+ const rows=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE user_id=? AND provider='youtube' AND status='active'").bind(userId).all<any>();
+ const connections=rows.results||[];
+ if(connections.length&&!youtubeConfigured(env))throw new Error("Google credentials are unavailable; local YouTube permissions were not changed.");
+ let revoked=0;
+ for(const row of connections){
+  if(!row.token_ciphertext)throw new Error("An active YouTube connection has no stored token; local permissions were not changed.");
+  let parsed:any;
+  try{parsed=JSON.parse(await decryptToken(env.GOOGLE_CLIENT_SECRET||"",String(row.token_ciphertext)))}catch{throw new Error("A stored YouTube token could not be decrypted; local permissions were not changed.");}
+  await revokeYouTubeToken(env,String(parsed?.refresh_token||parsed?.access_token||""));
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider='youtube'").bind(row.id,userId).run();
+  revoked++;
+ }
+ return {configured:youtubeConfigured(env),revoked};
+}
+async function youtubeStart(req:Request,env:Env,u:URL,user:any){
+ const backOrigin=safeAppOrigin(u.origin,env);
+ if(!user)return Response.redirect(backOrigin+"/app?view=connections&youtube=error&reason="+encodeURIComponent("Sign in first, then connect YouTube."),302);
+ if(!youtubeConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&youtube=error&reason="+encodeURIComponent("Google/YouTube keys are not saved in Cloudflare yet."),302);
+ const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
+ const sig=await hmacHex(env.GOOGLE_CLIENT_SECRET||"",payload);
+ const state=payload+"."+sig;
+ const auth=new URL("https://accounts.google.com/o/oauth2/v2/auth");
+ auth.searchParams.set("client_id",env.GOOGLE_CLIENT_ID||"");
+ auth.searchParams.set("redirect_uri",youtubeRedirectUri(env));
+ auth.searchParams.set("response_type","code");
+ auth.searchParams.set("scope",youtubeScopes(env));
+ auth.searchParams.set("access_type","offline");
+ auth.searchParams.set("prompt","consent");
+ auth.searchParams.set("include_granted_scopes","true");
+ auth.searchParams.set("state",state);
+ return new Response(null,{status:302,headers:{location:auth.toString(),"cache-control":"no-store","set-cookie":"sw_youtube_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u)}});
+}
+async function youtubeCallback(req:Request,env:Env,u:URL){
+ const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";
+ const clearCookie="sw_youtube_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);
+ const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:{location:originBase+"/app?view=connections&youtube=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});
+ if(!youtubeConfigured(env))return fail(fallbackOrigin,"Google/YouTube keys are not configured in Cloudflare.");
+ const errParam=u.searchParams.get("error");
+ const code=u.searchParams.get("code")||"";
+ const state=u.searchParams.get("state")||"";
+ const stateCookie=cookie(req,"sw_youtube_state");
+ if(!state||!stateCookie||state!==stateCookie)return fail(fallbackOrigin,"YouTube security check expired. Please click Connect YouTube again.");
+ const [payload,sig]=state.split(".");
+ if(!payload||!sig)return fail(fallbackOrigin,"Invalid YouTube state.");
+ if(sig!==await hmacHex(env.GOOGLE_CLIENT_SECRET||"",payload))return fail(fallbackOrigin,"Invalid YouTube signature.");
+ let parsed:any;try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid YouTube state payload.");}
+ const backOrigin=safeAppOrigin(String(parsed?.o||""),env);
+ if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"YouTube sign-in timed out. Please try again.");
+ if(errParam)return fail(backOrigin,String(errParam));
+ if(!code)return fail(backOrigin,"Google did not return an authorization code.");
+ const tr=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",redirect_uri:youtubeRedirectUri(env),grant_type:"authorization_code"})});
+ const td:any=await tr.json().catch(()=>({}));
+ if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("Google token error ("+tr.status+")")));
+ let channel:any=null;
+ try{channel=await youtubeChannel(String(td.access_token))}catch{channel=null;}
+ const subject=channel?.title?String(channel.title)+(channel.channel_id?" ("+channel.channel_id+")":""):(channel?.channel_id||"YouTube account");
+ const scopes=String(td.scope||youtubeScopes(env)).split(" ").map((x:string)=>x.trim()).filter(Boolean);
+ const encrypted=await encryptToken(env.GOOGLE_CLIENT_SECRET||"",JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",channel_id:channel?.channel_id||"",expires_at:unix()+Number(td.expires_in||0)}));
+ await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='youtube' AND status='active'").bind(String(parsed.u)).run();
+ await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"youtube",subject,JSON.stringify(scopes),encrypted,JSON.stringify(channel||{})).run();
+ return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&youtube=connected","cache-control":"no-store","set-cookie":clearCookie}});
+}
+
 async function stripeWebhook(req:Request,env:Env){
  if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
  const raw=await req.text(),header=req.headers.get("stripe-signature")||"";
@@ -298,16 +403,18 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
  if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env))},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
+ if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed,u);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"+cookieDomainAttr(u)});}
  if(u.pathname==="/api/connections/tiktok/callback"&&req.method==="GET")return tiktokCallback(req,env,u);
+ if(u.pathname==="/api/connections/youtube/callback"&&req.method==="GET")return youtubeCallback(req,env,u);
  const user=await userFor(req,env);
  if(u.pathname==="/api/connections/tiktok/start"&&req.method==="GET")return tiktokStart(req,env,u,user);
+ if(u.pathname==="/api/connections/youtube/start"&&req.method==="GET")return youtubeStart(req,env,u,user);
  if(u.pathname==="/api/connections/tiktok/accounts"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
-  const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='tiktok' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
+  const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='tiktok' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
   return json({configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),accounts:(rows.results||[]).map((r:any)=>({id:r.id,name:r.provider_subject||"TikTok account",scopes:(()=>{try{return JSON.parse(r.scopes_json||"[]")}catch{return []}})(),status:r.status,created_at:r.created_at}))},200,allowed);
  }
  if(u.pathname.startsWith("/api/connections/tiktok/accounts/")&&req.method==="DELETE"){
@@ -320,6 +427,48 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    const parsed=JSON.parse(await decryptToken(tiktokClientSecret(env),String(row.token_ciphertext)));
    await revokeTikTokAccessToken(env,String(parsed?.access_token||""));
   }catch(e){return json({error:"tiktok_disconnect_failed",message:e instanceof Error?e.message:"TikTok rejected the revocation. The local connection was left unchanged."},502,allowed)}
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
+  return json({ok:true,external_revocation:"confirmed"},200,allowed);
+ }
+ if(u.pathname==="/api/connections/youtube/accounts"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,token_ciphertext,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='youtube' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
+  const accounts=[];
+  for(const r of (rows.results||[]) as any[]){
+   let metadata:any={};try{metadata=JSON.parse(r.metadata_json||"{}")}catch{metadata={}}
+   let statsError="";
+   // Refresh channel stats when we have a usable token; fall back to the stored snapshot.
+   if(youtubeConfigured(env)&&r.token_ciphertext){
+    try{
+     const parsed=JSON.parse(await decryptToken(env.GOOGLE_CLIENT_SECRET||"",String(r.token_ciphertext)));
+     let accessToken=String(parsed?.access_token||"");
+     if((!accessToken||Number(parsed?.expires_at||0)<unix()+60)&&parsed?.refresh_token){
+      const refreshed=await youtubeRefresh(env,String(parsed.refresh_token));
+      accessToken=String(refreshed.access_token);
+      parsed.access_token=accessToken;parsed.expires_at=unix()+Number(refreshed.expires_in||0);
+      if(refreshed.refresh_token)parsed.refresh_token=refreshed.refresh_token;
+      await env.DB.prepare("UPDATE social_connections SET token_ciphertext=? WHERE id=? AND user_id=? AND provider='youtube'").bind(await encryptToken(env.GOOGLE_CLIENT_SECRET||"",JSON.stringify(parsed)),r.id,user.id).run();
+     }
+     if(accessToken){
+      const channel=await youtubeChannel(accessToken);
+      if(channel){metadata=channel;await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='youtube'").bind(JSON.stringify(channel),r.id,user.id).run();}
+     }
+    }catch(e){statsError=e instanceof Error?e.message:"Could not refresh YouTube channel stats.";}
+   }
+   accounts.push({id:r.id,name:metadata.title||r.provider_subject||"YouTube channel",channel_id:metadata.channel_id||"",custom_url:metadata.custom_url||"",thumbnail_url:metadata.thumbnail_url||"",subscriber_count:metadata.subscriber_count??null,hidden_subscriber_count:Boolean(metadata.hidden_subscriber_count),video_count:metadata.video_count??null,view_count:metadata.view_count??null,stats_fetched_at:metadata.fetched_at||r.last_sync_at||null,stats_error:statsError||undefined,scopes:(()=>{try{return JSON.parse(r.scopes_json||"[]")}catch{return []}})(),status:r.status,created_at:r.created_at});
+  }
+  return json({configured:youtubeConfigured(env),accounts},200,allowed);
+ }
+ if(u.pathname.startsWith("/api/connections/youtube/accounts/")&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const cid=decodeURIComponent(u.pathname.slice("/api/connections/youtube/accounts/".length));
+  const row=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE id=? AND user_id=? AND provider='youtube' AND status='active'").bind(cid,user.id).first<any>();
+  if(!row)return json({error:"not_found"},404,allowed);
+  try{
+   if(!row.token_ciphertext)return json({error:"youtube_token_missing",message:"The stored YouTube token is missing. The local connection was left unchanged."},502,allowed);
+   const parsed=JSON.parse(await decryptToken(env.GOOGLE_CLIENT_SECRET||"",String(row.token_ciphertext)));
+   await revokeYouTubeToken(env,String(parsed?.refresh_token||parsed?.access_token||""));
+  }catch(e){return json({error:"youtube_disconnect_failed",message:e instanceof Error?e.message:"Google rejected the revocation. The local connection was left unchanged."},502,allowed)}
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
   return json({ok:true,external_revocation:"confirmed"},200,allowed);
  }
@@ -351,7 +500,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env))}},200,allowed);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env)}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
@@ -360,7 +509,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT id,name,created_at FROM workspaces WHERE owner_user_id=? ORDER BY created_at").bind(user.id).all(),
    env.DB.prepare("SELECT workspace_id,user_id,role,consent_status,consented_at,revoked_at FROM workspace_members WHERE user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
    env.DB.prepare("SELECT id,grantor_user_id,grantee_user_id,workspace_id,scopes_json,status,created_at,revoked_at FROM consent_grants WHERE grantor_user_id=? OR grantee_user_id=?").bind(user.id,user.id).all(),
-   env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=?").bind(user.id).all(),
+   env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=?").bind(user.id).all(),
    env.DB.prepare("SELECT id,workspace_id,actor_user_id,provider,source_url,observed_at,captured_at,capture_method,payload_json,provenance_hash FROM observations WHERE actor_user_id=? OR workspace_id IN (SELECT id FROM workspaces WHERE owner_user_id=?)").bind(user.id,user.id).all(),
    env.DB.prepare("SELECT id,workspace_id,object_key,sha256,mime_type,captured_at,source_url,retention_until,created_at FROM evidence_items WHERE owner_user_id=?").bind(user.id).all(),
    env.DB.prepare("SELECT id,rule_json,status,created_at,resolved_at FROM alerts WHERE user_id=? ORDER BY created_at").bind(user.id).all(),
@@ -373,16 +522,18 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!user)return json({error:"unauthorized"},401,allowed);
   let pipedream:{configured:boolean,revoked:number}={configured:false,revoked:0};
   let tiktok:{configured:boolean,revoked:number}={configured:false,revoked:0};
+  let youtube:{configured:boolean,revoked:number}={configured:false,revoked:0};
   try{
    pipedream=await pipedreamRevokeAllAccounts(env,user.id);
    tiktok=await tiktokRevokeAllConnections(env,user.id);
+   youtube=await youtubeRevokeAllConnections(env,user.id);
   }catch(e){return json({error:"external_revocation_failed",message:(e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed.")+" If another provider was already revoked, that provider's remote revocation may have completed; retry to finish remaining connections."},502,allowed)}
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked},message:"External Pipedream and TikTok authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked,youtube_accounts:youtube.revoked},message:"External Pipedream, TikTok, and YouTube authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);
@@ -392,6 +543,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   // retain the Social Watch account so the user can retry external cleanup.
   try{
    await tiktokRevokeAllConnections(env,user.id);
+   await youtubeRevokeAllConnections(env,user.id);
    await pipedreamDeleteUser(env,user.id);
   }catch(e){return json({error:"external_account_deletion_failed",message:(e instanceof Error?e.message:"Could not revoke all external authorizations. Social Watch account data was not deleted.")+" Any provider revocations already confirmed may have completed; retry account deletion to finish cleanup."},502,allowed)}
   await env.DB.batch([

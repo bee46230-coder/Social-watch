@@ -33,7 +33,7 @@ Users will see the provider name and source link for every returned item. Social
 | Meta Facebook/Instagram (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, encrypted tokens, Page + linked Instagram snapshot | **Implemented, free.** Owner: create Meta app + Facebook Login, redirect URI, app-role testers; business verification + App Review for advanced permissions/general users. |
 | X (direct) | None (Pipedream catalog only) | No direct approval. Owner: developer terms/app setup + explicit spend approval for paid API credits. |
 | YouTube/Google (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, `youtube.readonly`, encrypted tokens, channel stats | **Implemented, free.** Owner: Google Cloud project, enable YouTube Data API v3, OAuth consent screen + Web client with redirect `https://www.socialwatch.net/api/connections/youtube/callback`, set `GOOGLE_CLIENT_ID` var + `GOOGLE_CLIENT_SECRET` Worker secret. Testing mode = listed test users only; verification required for general public. |
-| LinkedIn (direct) | None (Pipedream catalog only) | No direct approval. Owner: registered legal organization, verified Page super-admin, Community Management review. |
+| LinkedIn (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, `openid profile email`, encrypted tokens | **Implemented, free (basic sign-in/profile only).** Owner: create LinkedIn developer app, request Sign In with LinkedIn using OpenID Connect product, redirect URI, set `LINKEDIN_CLIENT_ID`/`LINKEDIN_CLIENT_SECRET`. Deeper Page/Community Management APIs still need registered legal organization + verified Page super-admin + review. |
 | Reddit (direct) | None (Pipedream catalog only) | No direct integration. Owner: written commercial-use permission/contract first; ads/Reddit-content restriction must be resolved. |
 
 
@@ -93,11 +93,13 @@ Users will see the provider name and source link for every returned item. Social
 ### LinkedIn
 
 - Developer portal: https://www.linkedin.com/developers/
+- Sign In with LinkedIn using OpenID Connect: https://learn.microsoft.com/en-us/linkedin/consumer/integrations/self-serve/sign-in-with-linkedin-v2
 - API access quick start: https://learn.microsoft.com/en-us/linkedin/marketing/quick-start
 - Community Management review: https://learn.microsoft.com/en-us/linkedin/marketing/community-management-app-review
-- Proposed use: no arbitrary member-profile interaction search. Only consider an approved organization Page/community-management use case if it directly fits the documented API products.
-- Feasibility: Community Management APIs are currently restricted to registered legal organizations for commercial use cases and require a verified business email, organization details, website/privacy policy, and verification by a super admin of the associated LinkedIn Page. LinkedIn reviews use cases and data restrictions.
-- Owner gate: registered legal organization and organization Page admin must complete verification and submit the access request.
+- Implemented use: the consenting account owner connects their own LinkedIn account; Social Watch shows their basic name/email/profile picture from the OpenID Connect userinfo endpoint. No posting, messaging, connections, Page, or arbitrary member-profile search.
+- Minimum scope: `openid profile email` only (Sign In with LinkedIn using OpenID Connect product).
+- Feasibility: basic sign-in/profile is a self-serve free product. Community Management APIs remain restricted to registered legal organizations for commercial use cases and require a verified business email, organization details, website/privacy policy, and verification by a super admin of the associated LinkedIn Page.
+- Owner gate (free, exact steps): (1) linkedin.com/developers → Create app (Social Watch; associate a LinkedIn Page if prompted; privacy `https://www.socialwatch.net/privacy`). (2) Products tab → request **Sign In with LinkedIn using OpenID Connect**. (3) Auth tab → Authorized redirect URL exactly `https://www.socialwatch.net/api/connections/linkedin/callback`. (4) Client ID → `LINKEDIN_CLIENT_ID` in `worker/wrangler.jsonc`; Client Secret → Worker secret `LINKEDIN_CLIENT_SECRET` only. (5) Deploy, verify `/api/health` `linkedin_configured: true`, test connect/disconnect. Community Management access remains a separate legal-organization/Page-admin review.
 
 ## 4. What is ready in the product today (2026-12-11)
 
@@ -106,7 +108,8 @@ Users will see the provider name and source link for every returned item. Social
 - Direct TikTok OAuth is implemented end to end: start/callback with signed state, encrypted token storage in D1, account listing, and disconnect with TikTok token revocation (`/api/connections/tiktok/*`), with workspace UI. Live health reports TikTok configured; production app-review status must be verified by the owner in the TikTok portal.
 - Direct YouTube/Google OAuth is implemented end to end in code (`/api/connections/youtube/*`, `youtube.readonly`, encrypted tokens, channel stats, disconnect with Google token revocation, workspace UI); it becomes usable once the owner completes the free Google Cloud setup above — `youtube_configured` in `/api/health` reports whether keys are set.
 - Direct Meta (Facebook + Instagram) OAuth is implemented end to end in code (`/api/connections/meta/*`, read-only scopes, encrypted tokens, Page/Instagram snapshot, disconnect via `DELETE /me/permissions`, workspace UI); it becomes usable once the owner creates the Meta app and sets `META_APP_ID`/`META_APP_SECRET`, and general-user use of advanced permissions needs App Review.
-- Privacy export, consent revocation, and account deletion routes revoke Pipedream, TikTok, YouTube, and Meta connections.
+- Direct LinkedIn OAuth is implemented end to end in code (`/api/connections/linkedin/*`, `openid profile email`, encrypted tokens, basic profile snapshot, disconnect with LinkedIn token revocation, workspace UI); it becomes usable once the owner creates the free LinkedIn developer app and sets the keys — `linkedin_configured` in `/api/health` reports whether keys are set.
+- Privacy export, consent revocation, and account deletion routes revoke Pipedream, TikTok, YouTube, Meta, and LinkedIn connections.
 - The product's stated principles prohibit private-message access, password collection, covert monitoring, and unsupported relationship conclusions.
 - Still required before production claims: Google Cloud OAuth client + consent-screen verification for general users, TikTok production verification, managed token-key encryption + rotation, and each direct provider's approval below. Pipedream production is paid and intentionally not used.
 
@@ -150,6 +153,6 @@ These cannot truthfully be completed by an assistant without the account holder'
 4. Additional direct free providers as feasible; YouTube public search/comments only if a real feature needs it, within default quota.
 5. X public read/search access — only with explicit owner spend approval for API credits.
 6. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.
-7. LinkedIn — hold until the operator has a registered legal organization and verified organization Page.
+7. LinkedIn basic sign-in — owner creates the free developer app + OpenID Connect product, sets keys, tests connect/disconnect. Deeper Community Management APIs still hold until the operator has a registered legal organization and verified organization Page.
 
 **Do not claim "officially integrated", "approved", or "monitoring" for any provider until the provider has granted the access, credentials are configured, integration tests pass, and the production UI accurately describes what is available.**

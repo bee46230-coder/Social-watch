@@ -22,7 +22,14 @@
     //   npx wrangler secret put META_APP_SECRET --config worker/wrangler.jsonc
     "META_APP_ID": "",
     "META_GRAPH_VERSION": "v21.0",
-    "META_SCOPES": "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights"
+    "META_SCOPES": "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights",
+    // Free direct LinkedIn OAuth (Sign In with LinkedIn using OpenID Connect,
+    // basic identity only). Replace LINKEDIN_CLIENT_ID with the Client ID from
+    // linkedin.com/developers (client IDs are not secret).
+    // LINKEDIN_CLIENT_SECRET must be set as a Worker secret, never here:
+    //   npx wrangler secret put LINKEDIN_CLIENT_SECRET --config worker/wrangler.jsonc
+    "LINKEDIN_CLIENT_ID": "",
+    "LINKEDIN_SCOPES": "openid profile email"
   },
   "d1_databases": [
     {

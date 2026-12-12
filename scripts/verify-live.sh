@@ -20,6 +20,7 @@ pass "API health endpoint responds"
 
 grep -q '"social_integrations_enabled":true' <<<"$health" || fail "health does not report social integrations enabled"
 grep -q '"tiktok_configured":true' <<<"$health" || fail "health does not report TikTok configured"
+grep -q '"linkedin_configured":' <<<"$health" || fail "health does not report LinkedIn configured status"
 pass "health reports Pipedream integrations enabled and TikTok configured (check pipedream_environment separately; production requires \"production\")"
 
 auth_code="$(curl --silent --output /tmp/social-watch-me.json --write-out '%{http_code}' "$API_URL/api/me")"

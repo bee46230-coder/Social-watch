@@ -59,7 +59,7 @@ const sitemap = readFileSync(join(root, "public/sitemap.xml"), "utf8");
 if (sitemap.includes(".html</loc>")) fail("sitemap lists a .html URL");
 else ok("clean URLs in links, canonicals, sitemap");
 
-// 4. Inline scripts compile; TikTok + YouTube + Pipedream connection UI present in app.
+// 4. Inline scripts compile; TikTok + YouTube + Meta + LinkedIn + Pipedream connection UI present in app.
 for (const file of ["app.html", "admin.html", "index.html"]) {
   const text = readFileSync(join(root, "public", file), "utf8");
   for (const m of text.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
@@ -70,6 +70,7 @@ const app = readFileSync(join(root, "public/app.html"), "utf8");
 for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connections/tiktok/accounts",
                       "youtubeConnect", "/connections/youtube/start", "/connections/youtube/accounts",
                       "metaConnect", "/connections/meta/start", "/connections/meta/accounts",
+                      "linkedinConnect", "/connections/linkedin/start", "/connections/linkedin/accounts",
                       "pipedreamConnect", "/connections/pipedream/link"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
 }

@@ -22,7 +22,8 @@ Consent-first social analytics: connect accounts you own through authorized OAut
 - Direct TikTok OAuth (`/api/connections/tiktok/start|callback|accounts`, disconnect/revoke) with AES-GCM-encrypted token storage in D1 and a Connect TikTok UI in the workspace.
 - Direct YouTube/Google OAuth (`/api/connections/youtube/start|callback|accounts`, disconnect/revoke) with `youtube.readonly` scope, AES-GCM-encrypted token storage in D1, channel name/ID/subscriber/video/view stats, and a Connect YouTube UI. Free: no paid plan; needs the owner's Google Cloud OAuth client (see provider pack).
 - Direct Meta (Facebook + Instagram) OAuth (`/api/connections/meta/start|callback|accounts`, disconnect/revoke) with read-only scopes, AES-GCM-encrypted token storage in D1, Page + linked Instagram Business/Creator snapshot, and a Connect Facebook / Instagram UI. Free; advanced permissions need Meta App Review for general users (below).
-- Privacy export/revoke/account-deletion routes that revoke Pipedream, TikTok, YouTube, and Meta connections.
+- Direct LinkedIn OAuth (`/api/connections/linkedin/start|callback|accounts`, disconnect/revoke) with basic `openid profile email` scopes, AES-GCM-encrypted token storage in D1, name/email profile snapshot, and a Connect LinkedIn UI. Free; needs the owner's LinkedIn developer app (below).
+- Privacy export/revoke/account-deletion routes that revoke Pipedream, TikTok, YouTube, Meta, and LinkedIn connections.
 - Stripe Checkout and Customer Portal routes gated on Worker secrets and an existing Stripe Price.
 - Signature-verified, timestamp-limited, idempotent Stripe subscription webhook.
 - D1 schema migrations and a one-command Cloudflare deployment script.
@@ -77,3 +78,11 @@ Social Watch is intended to be free for all users; core access will not require 
 6. Deploy the API Worker, check `/api/health` shows `meta_configured: true`, test Connect Facebook / Instagram in `/app` as an app-role user, then complete business verification + App Review (screencast showing the connect flow and how Page/Instagram data is used) and switch the app to Live for general users.
 
 Never commit API keys, passwords, access tokens, private evidence, or environment files.
+
+## Free LinkedIn setup (owner, no cost)
+
+1. At [LinkedIn Developers](https://www.linkedin.com/developers/), create an app named Social Watch (privacy `https://www.socialwatch.net/privacy`).
+2. Products tab → request **Sign In with LinkedIn using OpenID Connect** (basic `openid profile email` only).
+3. Auth tab → add Authorized redirect URL exactly `https://www.socialwatch.net/api/connections/linkedin/callback`.
+4. Put the Client ID in `LINKEDIN_CLIENT_ID` in `worker/wrangler.jsonc`; set the Client Secret only as Worker secret `LINKEDIN_CLIENT_SECRET` (never commit it).
+5. Deploy, check `/api/health` shows `linkedin_configured: true`, and test Connect LinkedIn in `/app`.

@@ -1,8 +1,8 @@
-# SOCIAL WATCH
+# Social Watch
 
-Consent-first social activity awareness and relationship transparency.
+Consent-first social analytics: connect accounts you own through authorized OAuth and keep control of your permissions.
 
-> **Status: deployed-preview codebase; production activation still requires configuration, testing, and owner-controlled approvals.** The repository includes a responsive PWA, Cloudflare Workers API, D1 migrations, passwordless email sign-in, private personal workspaces/reminders, and Stripe subscription route foundations. No social account is currently connected and no social activity is monitored.
+> **Status (2026-12-11): live social analytics site; authorized account connections implemented, production provider authorization still owner-gated.** The repository includes a responsive PWA, Cloudflare Workers API, D1 migrations, passwordless email sign-in, private personal workspaces/reminders, Pipedream Connect account connections, direct TikTok OAuth, and Stripe subscription route foundations (billing disabled). Live `/api/health` reported `social_integrations_enabled: true`, `tiktok_configured: true`, and `pipedream_environment: "development"` — so Pipedream connections are not yet in the production environment, and no direct Meta/X/LinkedIn/YouTube/Reddit approval is claimed. Platforms reachable through the Pipedream catalog are authorized through Pipedream/provider OAuth; that is not a direct provider approval for Social Watch.
 
 ## Product principles
 
@@ -18,19 +18,22 @@ Consent-first social activity awareness and relationship transparency.
 - Passwordless six-digit email code sign-in (Resend required); one-time codes are hashed, expire after ten minutes, and have attempt/resend limits.
 - Hashed server-side sessions in D1 and HttpOnly Secure cookies.
 - Default personal workspace creation and private manual reminder CRUD.
+- Pipedream Connect integration (`/api/connections/pipedream/apps|link|accounts`, disconnect) for platforms available in the Pipedream catalog, authorized by each account owner through provider OAuth; tokens for those connections are held by Pipedream.
+- Direct TikTok OAuth (`/api/connections/tiktok/start|callback|accounts`, disconnect/revoke) with AES-GCM-encrypted token storage in D1 and a Connect TikTok UI in the workspace.
+- Privacy export/revoke/account-deletion routes that revoke Pipedream and TikTok connections.
 - Stripe Checkout and Customer Portal routes gated on Worker secrets and an existing Stripe Price.
 - Signature-verified, timestamp-limited, idempotent Stripe subscription webhook.
 - D1 schema migrations and a one-command Cloudflare deployment script.
 
-Manual reminders are not automated social alerts. No provider integration is enabled and the app does not read any social account.
+Manual reminders are not automated social alerts. Connecting an account does not by itself enable automated monitoring or alerts, and Social Watch only accesses data covered by the permissions the account owner approves.
 
 ## Provider approval preparation
 
-See [docs/PROVIDER-APPROVAL-PACK.md](docs/PROVIDER-APPROVAL-PACK.md) for the provider-by-provider access plan, truthful application descriptions, current API limitations, and owner-only approval steps. No provider access has been approved or configured yet.
+See [docs/PROVIDER-APPROVAL-PACK.md](docs/PROVIDER-APPROVAL-PACK.md) for the provider-by-provider status, truthful application descriptions, current API limitations, and exact owner-only authorization steps. Pipedream Connect and TikTok OAuth are implemented and configured; the remaining blockers are the Pipedream development→production switch, TikTok production app review/keys verification, and direct-provider approvals (Meta, X, YouTube/Google, LinkedIn, Reddit), none of which are claimed as granted.
 
 ## Configure and deploy
 
-See [worker/DEPLOYMENT.md](worker/DEPLOYMENT.md). With Node.js, Wrangler, and access to the correct Cloudflare account:
+See [worker/DEPLOYMENT.md](worker/DEPLOYMENT.md). The frontend Worker serves pages embedded in `src/index.ts`, generated from `public/` — after editing anything in `public/`, run `npm run build:pages` (or `npm run build`) and `npm run check` before deploying, or the deployed pages will not change. With Node.js, Wrangler, and access to the correct Cloudflare account:
 
 ```bash
 bash scripts/deploy-social-watch.sh
@@ -46,8 +49,8 @@ Social Watch is intended to be free for all users; core access will not require 
 
 1. Verify email delivery and cross-origin session-cookie behavior in supported mobile browsers; add robust IP/device rate limiting and MFA/passkeys.
 2. Implement consent invitations, acceptance, scope-specific revocation, audit review, export, and deletion.
-3. Obtain official social platform developer access and approvals; implement documented OAuth scopes only.
-4. Encrypt provider refresh tokens with managed key encryption and implement rotation/disconnect.
+3. Complete production provider authorization: switch Pipedream Connect to the production environment, verify TikTok production app review/keys and scopes, and obtain any direct-provider approvals (Meta, X, YouTube/Google, LinkedIn, Reddit) before claiming them; documented OAuth scopes only.
+4. Move TikTok token encryption to managed key encryption and implement token rotation (disconnect/revoke is implemented).
 5. Complete private evidence storage only if needed, with validation, access controls, retention and deletion.
 6. Configure Stripe in test mode; test trial, checkout, renewals, failed payments, cancellation, portal, duplicate/out-of-order webhooks, and entitlements.
 7. Publish reviewed Privacy Policy, Terms, retention schedule, support/refund/cancellation details, tax handling, and incident response.

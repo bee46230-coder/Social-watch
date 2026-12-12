@@ -1,28 +1,41 @@
 # Social Watch — official platform access application pack
 
-**Status:** preparation draft only. No platform application has been submitted and no provider has approved Social Watch.
+**Status (2026-12-11): implemented connections, production authorization owner-gated.** Pipedream Connect and direct TikTok OAuth are implemented and configured (live `/api/health`: `social_integrations_enabled: true`, `tiktok_configured: true`), but Pipedream is still in the **development** environment and TikTok production approval must be verified in the developer portal. No direct Meta, X, LinkedIn, YouTube, or Reddit approval is claimed. This pack remains the truthful application material for those direct approvals.
 **Product:** https://www.socialwatch.net/
-**Application preview:** https://www.socialwatch.net/app.html
-**Public-source research page:** https://www.socialwatch.net/investigations.html
-**Privacy policy:** https://www.socialwatch.net/privacy.html
-**Terms:** https://www.socialwatch.net/terms.html
+**Application:** https://www.socialwatch.net/app
+**Public-source research page:** https://www.socialwatch.net/investigations
+**Privacy policy:** https://www.socialwatch.net/privacy
+**Terms:** https://www.socialwatch.net/terms
 **Contact currently published by the site:** bee46230@gmail.com
 
 This pack is written to describe the product honestly and request only access that is actually needed. It is not a legal opinion or a representation that a platform has approved the use case.
 
 ## 1. Product description for provider forms
 
-Social Watch is a consent-first web application for organizing public-source research and user-authorized social-account information. A user may enter two public profile identifiers and use external search engines to locate publicly visible posts, replies, mentions, comments, or tags. The user reviews the original source links and records observations in a temporary evidence timeline. Social Watch must distinguish observed facts from interpretation and must not characterize an interaction as proof of a personal relationship, intent, or wrongdoing.
+Social Watch is a consent-first social analytics web application for user-authorized social-account information and organizing public-source research. A user may enter two public profile identifiers and use external search engines to locate publicly visible posts, replies, mentions, comments, or tags. The user reviews the original source links and records observations in a temporary evidence timeline. Social Watch must distinguish observed facts from interpretation and must not characterize an interaction as proof of a personal relationship, intent, or wrongdoing.
 
-The currently deployed public-source feature generates external search links; it does not query platform APIs, log in to social accounts, scrape platform pages, or automatically monitor people. Provider API access is a future, separately gated capability. If an integration is approved, the initial release should be limited to public content that the provider explicitly permits this application to retrieve, or to the connected account owner's own data after a clear OAuth consent flow. It will not access private messages, private accounts, hidden profiles, contact lists, or non-public data.
+Account connections are implemented through Pipedream Connect (platforms in the Pipedream catalog) and direct TikTok OAuth, each limited to the connected account owner's own data after a clear OAuth consent flow and only within approved permissions. The public-source research page is educational guidance. Social Watch does not scrape platform pages, log in with user passwords, or automatically monitor other people, and it will not access private messages, private accounts, hidden profiles, contact lists, or non-public data.
 
-Users will see the provider name and source link for every returned item. Social Watch will honor API rate limits, attribution/display rules, retention limits, deletion requirements, and revocation. No provider data will be used to train AI models. No provider integration will be enabled until the relevant permission, credentials, and compliance checks are complete.
+Users will see the provider name and source link for every returned item. Social Watch will honor API rate limits, attribution/display rules, retention limits, deletion requirements, and revocation. No provider data will be used to train AI models. No direct-provider integration will be claimed or enabled until the relevant permission, credentials, and compliance checks are complete; Pipedream catalog availability is not a direct provider approval.
 
 ## 2. Short use-case statement
 
 "Help users organize and review publicly available social-media interactions from provider-authorized sources, with direct links to original content, transparent provenance, and privacy safeguards. The product does not access private messages or private accounts and does not infer or score romantic relationships."
 
 ## 3. Provider-by-provider plan
+
+### Implemented today vs. remaining authorization
+
+| Provider | Implemented in code | Production authorization status / remaining owner step |
+|---|---|---|
+| Pipedream Connect (catalog platforms) | Apps/link/accounts/disconnect + UI | **Development environment.** Owner: complete Pipedream production setup/billing decision, set `PIPEDREAM_ENVIRONMENT=production`, redeploy, re-test. |
+| TikTok (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, encrypted tokens | Keys configured per live health. Owner: verify production app review, approved scopes, production keys, redirect URI, domain verification in TikTok portal. |
+| Meta Facebook/Instagram (direct) | None (Pipedream catalog only) | No direct approval. Owner: business verification, supported use case, App Review. |
+| X (direct) | None (Pipedream catalog only) | No direct approval. Owner: developer terms/app setup + explicit spend approval for paid API credits. |
+| YouTube/Google (direct) | None (Pipedream catalog only) | No direct integration. Owner: Google Cloud project, enable Data API v3, restricted API key, quota/audit if needed. |
+| LinkedIn (direct) | None (Pipedream catalog only) | No direct approval. Owner: registered legal organization, verified Page super-admin, Community Management review. |
+| Reddit (direct) | None (Pipedream catalog only) | No direct integration. Owner: written commercial-use permission/contract first; ads/Reddit-content restriction must be resolved. |
+
 
 ### X
 
@@ -85,19 +98,20 @@ Users will see the provider name and source link for every returned item. Social
 - Feasibility: Community Management APIs are currently restricted to registered legal organizations for commercial use cases and require a verified business email, organization details, website/privacy policy, and verification by a super admin of the associated LinkedIn Page. LinkedIn reviews use cases and data restrictions.
 - Owner gate: registered legal organization and organization Page admin must complete verification and submit the access request.
 
-## 4. What is ready in the product today
+## 4. What is ready in the product today (2026-12-11)
 
-- Public website and app preview are deployed.
-- The investigations page builds external public-search links and a temporary browser-local evidence timeline.
+- Public website and workspace are deployed at https://www.socialwatch.net and https://www.socialwatch.net/app.
+- Pipedream Connect is implemented end to end: app catalog search, connect-link creation, connected-account listing, and disconnect (`/api/connections/pipedream/*`), with workspace UI. Live health reports it enabled, in the **development** environment.
+- Direct TikTok OAuth is implemented end to end: start/callback with signed state, encrypted token storage in D1, account listing, and disconnect with TikTok token revocation (`/api/connections/tiktok/*`), with workspace UI. Live health reports TikTok configured; production app-review status must be verified by the owner in the TikTok portal.
+- Privacy export, consent revocation, and account deletion routes revoke Pipedream and TikTok connections.
 - The product's stated principles prohibit private-message access, password collection, covert monitoring, and unsupported relationship conclusions.
-- No social API integration is active. No provider API keys, OAuth credentials, approvals, or consented social accounts are currently configured.
-- Before a provider integration is enabled, engineering must add server-side OAuth/callback handling (where required), least-privilege scopes, encrypted token storage, token rotation/revocation, source attribution, data-retention enforcement, user consent and deletion workflows, and provider-specific policy checks.
+- Still required before production claims: Pipedream production switch, TikTok production verification, managed token-key encryption + rotation, and each direct provider's approval below.
 
 ## 5. Pre-submission consistency blockers
 
 - **Advertising and consent gate:** the public Privacy Policy and Terms now disclose both the Google AdSense code and Monetag tag/service-worker installation. Monetag is restricted to eligible public information pages; workspace, investigation, checklist, privacy, terms, and contact pages are excluded from Monetag script injection. The site still has no universal cookie-consent manager. Before provider review or broad launch, verify each provider's approval and current delivery, confirm consent/opt-out handling for every visitor region, and obtain legal review. Do not claim that ads are being served or that earnings are generated without dashboard evidence.
 - **Reddit incompatibility:** Reddit's current official policy says Reddit content cannot be displayed in an app/site that runs advertisements. If Monetag remains active on Social Watch, do not display Reddit API content anywhere in that monetized product unless Reddit gives explicit written permission that specifically resolves this restriction. Safest default is to leave Reddit integration disabled.
-- **Feature/demo mismatch:** the current public-source page generates external search links; it is not yet an API-backed social-search integration. Do not submit a video or application statement implying that an API integration is already implemented. Build and test the narrow approved integration before requesting review where the provider requires a live demonstration.
+- **Feature/demo accuracy:** demo videos and application statements must show the actual implemented flow for that provider (Pipedream Connect authorization, or direct TikTok OAuth) and must not imply automated monitoring, alerts, or direct approvals that do not exist. Record the demo against the exact scopes requested.
 
 ## 6. Review materials to prepare
 
@@ -127,11 +141,12 @@ These cannot truthfully be completed by an assistant without the account holder'
 
 ## 8. Safe sequencing
 
-1. X public read/search access — first application candidate.
-2. YouTube Data API v3 public search/comments — second candidate.
-3. Meta — assess a narrow, actually supported consenting-account/Page use case; do not promise arbitrary public profile search.
-4. TikTok — only supported Login/Display use cases; Research API only if the operator independently qualifies as a researcher.
-5. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.
-6. LinkedIn — hold until the operator has a registered legal organization and verified organization Page.
+1. **Pipedream production switch** — owner completes Pipedream production requirements, sets `PIPEDREAM_ENVIRONMENT=production`, redeploys API Worker, re-tests connect/disconnect. This unblocks general-user connections through the catalog.
+2. **TikTok production verification** — owner confirms app review approval, production keys in Cloudflare secrets, approved scopes, redirect URI, and domain verification; submit review/demo if not approved.
+3. Meta — assess a narrow, actually supported consenting-account/Page use case; business verification + App Review; do not promise arbitrary public profile search.
+4. YouTube Data API v3 public search/comments — Cloud project + restricted API key within default quota; audit only if quota extension needed.
+5. X public read/search access — only with explicit owner spend approval for API credits.
+6. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.
+7. LinkedIn — hold until the operator has a registered legal organization and verified organization Page.
 
 **Do not claim "officially integrated", "approved", or "monitoring" for any provider until the provider has granted the access, credentials are configured, integration tests pass, and the production UI accurately describes what is available.**

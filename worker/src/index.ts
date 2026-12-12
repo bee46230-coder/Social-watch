@@ -134,7 +134,7 @@ async function pipedreamConnectLink(env:Env,userId:string,appSlug:string,request
  const token=await pipedreamAccessToken(env);if(!token)return null;
  const allowedOrigins=Array.from(new Set([env.APP_ORIGIN,"https://www.socialwatch.net","https://socialwatch.net"].filter(Boolean)));
  const redirectBase=(requestOrigin===env.APP_ORIGIN||requestOrigin==="https://socialwatch.net"||requestOrigin==="https://www.socialwatch.net")?requestOrigin:env.APP_ORIGIN;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":pipedreamEnv(env)},body:JSON.stringify({external_user_id:userId,app_id:appSlug,allowed_origins:allowedOrigins,success_redirect_uri:redirectBase+"/app.html?view=connections&pipedream=connected&app="+encodeURIComponent(appSlug),error_redirect_uri:redirectBase+"/app.html?view=connections&pipedream=error&app="+encodeURIComponent(appSlug),expires_in:900})});
+ const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":pipedreamEnv(env)},body:JSON.stringify({external_user_id:userId,app_id:appSlug,allowed_origins:allowedOrigins,success_redirect_uri:redirectBase+"/app?view=connections&pipedream=connected&app="+encodeURIComponent(appSlug),error_redirect_uri:redirectBase+"/app?view=connections&pipedream=error&app="+encodeURIComponent(appSlug),expires_in:900})});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok||!d.connect_link_url){const detail=d.message||d.error||"";throw new Error("Pipedream could not create a connection link ("+r.status+(detail?": "+detail:"")+")");}
  const linkUrl=new URL(String(d.connect_link_url));
@@ -215,8 +215,8 @@ function safeAppOrigin(raw:string,env:Env){
 }
 async function tiktokStart(req:Request,env:Env,u:URL,user:any){
  const backOrigin=safeAppOrigin(u.origin,env);
- if(!user)return Response.redirect(backOrigin+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent("Sign in first, then connect TikTok."),302);
- if(!tiktokClientKey(env)||!tiktokClientSecret(env))return Response.redirect(backOrigin+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent("TikTok keys are not saved in Cloudflare Secrets yet."),302);
+ if(!user)return Response.redirect(backOrigin+"/app?view=connections&tiktok=error&reason="+encodeURIComponent("Sign in first, then connect TikTok."),302);
+ if(!tiktokClientKey(env)||!tiktokClientSecret(env))return Response.redirect(backOrigin+"/app?view=connections&tiktok=error&reason="+encodeURIComponent("TikTok keys are not saved in Cloudflare Secrets yet."),302);
  const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
  const sig=await hmacHex(tiktokClientSecret(env),payload);
  const state=payload+"."+sig;
@@ -232,7 +232,7 @@ async function tiktokStart(req:Request,env:Env,u:URL,user:any){
 async function tiktokCallback(req:Request,env:Env,u:URL){
  const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";
  const clearCookie="sw_tiktok_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);
- const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:{location:originBase+"/app.html?view=connections&tiktok=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});
+ const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:{location:originBase+"/app?view=connections&tiktok=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});
  if(!tiktokClientKey(env)||!tiktokClientSecret(env))return fail(fallbackOrigin,"TikTok keys are not configured in Cloudflare.");
  const errParam=u.searchParams.get("error")||u.searchParams.get("error_description");
  const code=u.searchParams.get("code")||"";
@@ -266,7 +266,7 @@ async function tiktokCallback(req:Request,env:Env,u:URL){
  const encrypted=await encryptToken(tiktokClientSecret(env),JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",open_id:td.open_id||"",expires_at:unix()+Number(td.expires_in||0)}));
  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='tiktok' AND status='active'").bind(String(parsed.u)).run();
  await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,status,last_sync_at) VALUES(?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"tiktok",subject,JSON.stringify(scopes),encrypted).run();
- return new Response(null,{status:302,headers:{location:backOrigin+"/app.html?view=connections&tiktok=connected","cache-control":"no-store","set-cookie":clearCookie}});
+ return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&tiktok=connected","cache-control":"no-store","set-cookie":clearCookie}});
 }
 
 async function stripeWebhook(req:Request,env:Env){
@@ -337,7 +337,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!summary)return json({error:"empty_ai_response"},502,allowed);
    return json({ok:true,model:"gpt-5.4-mini",summary,generated_at:new Date().toISOString(),observation_count:data.observation_count,disclaimer:"AI-generated summary of unverified owner-submitted references; not identity verification or proof of relationships or intent."},200,allowed);
   }
- if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);if(req.method==="POST")return json({error:"feature_unavailable",message:"New social-interaction observations are disabled in the current Social Watch preview. Existing records remain available through account export and privacy support."},410,allowed);return handleIntelligence(req,env,user,allowed);}
+ if(u.pathname==="/api/intelligence/observations"&&(req.method==="GET"||req.method==="POST")){if(!user)return json({error:"unauthorized"},401,allowed);if(req.method==="POST")return json({error:"feature_unavailable",message:"New social-interaction observations are not available in Social Watch. Existing records remain available through account export and privacy support."},410,allowed);return handleIntelligence(req,env,user,allowed);}
  if(u.pathname==="/api/admin/overview"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   const adminEmail=(env.ADMIN_EMAIL||"").trim().toLowerCase();
@@ -351,7 +351,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env))}},200,allowed);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env))}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){

@@ -5,10 +5,12 @@ test('homepage explains the consent-first purpose and current product status', a
   expect(response?.status()).toBe(200);
   await expect(page).toHaveTitle(/Social Watch/i);
   await expect(page.getByRole('heading', { level: 1 })).toContainText(/Share with clarity/i);
-  await expect(page.getByText(/social account connections are not enabled/i)).toBeVisible();
+  await expect(page.getByText(/social analytics/i).first()).toBeVisible();
+  await expect(page.getByText(/authorized OAuth/i).first()).toBeVisible();
+  await expect(page.getByText(/preview/i)).toHaveCount(0);
 });
 
-for (const route of ['/guide', '/checklist', '/about', '/privacy', '/terms', '/app.html']) {
+for (const route of ['/guide', '/checklist', '/about', '/privacy', '/terms', '/app']) {
   test(`public route ${route} loads successfully`, async ({ page }) => {
     const response = await page.goto(route);
     expect(response?.status(), `${route} should return HTTP 200`).toBe(200);

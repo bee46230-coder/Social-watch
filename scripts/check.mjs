@@ -1,0 +1,83 @@
+#!/usr/bin/env node
+// Local consistency checks. No network, no credentials.
+// Run: npm run check
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import vm from "node:vm";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+let failures = 0;
+const fail = (msg) => { console.error("FAIL:", msg); failures++; };
+const ok = (msg) => console.log("PASS:", msg);
+
+// 1. Embedded PAGES in src/index.ts must match public/ (run npm run build:pages).
+const src = readFileSync(join(root, "src/index.ts"), "utf8");
+const embedded = {};
+for (const m of src.matchAll(/"(\/[^"]*)":\{"body":"([A-Za-z0-9+/=]+)"/g)) {
+  embedded[m[1]] = Buffer.from(m[2], "base64");
+}
+const routeFile = {
+  "/": "index.html", "/about": "about.html", "/guide": "guide.html",
+  "/checklist": "checklist.html", "/privacy": "privacy.html",
+  "/terms": "terms.html", "/contact": "contact.html",
+  "/tiktok-ads": "tiktok-ads.html", "/investigations": "investigations.html",
+  "/app": "app.html", "/admin": "admin.html", "/icon.svg": "icon.svg",
+  "/favicon.ico": "favicon.ico", "/apple-touch-icon.png": "apple-touch-icon.png",
+  "/manifest.webmanifest": "manifest.webmanifest", "/robots.txt": "robots.txt",
+  "/sitemap.xml": "sitemap.xml", "/ads.txt": "ads.txt",
+};
+for (const [route, file] of Object.entries(routeFile)) {
+  const path = join(root, "public", file);
+  const pub = existsSync(path) ? readFileSync(path)
+    : Buffer.from(readFileSync(path + ".b64", "utf8").replace(/\s+/g, ""), "base64");
+  if (!embedded[route]) fail(`embedded page missing: ${route}`);
+  else if (!embedded[route].equals(pub)) fail(`embedded ${route} differs from public/${file} — run npm run build:pages`);
+}
+if (!failures) ok("embedded pages match public/");
+
+// 2. No preview / not-enabled wording in user-facing pages.
+const banned = [/work preview/i, /product preview/i, /early[- ]access preview/i,
+  /workspace preview/i, /connections are not enabled/i, /does not connect to/i,
+  /no social accounts are connected/i, /integrations are not enabled/i];
+for (const file of readdirSync(join(root, "public")).filter((f) => f.endsWith(".html"))) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  for (const re of banned) if (re.test(text)) fail(`public/${file} still matches ${re}`);
+}
+ok("preview-wording scan done");
+
+// 3. Internal links use clean URLs; sitemap/canonicals are clean.
+for (const file of readdirSync(join(root, "public")).filter((f) => f.endsWith(".html"))) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  const bad = text.match(/href="\/(about|guide|checklist|privacy|terms|contact|tiktok-ads|investigations|app|admin)\.html"/g);
+  if (bad) fail(`public/${file} has .html internal links: ${bad.join(", ")}`);
+  if (/canonical" href="https:\/\/www\.socialwatch\.net\/[a-z-]+\.html"/.test(text)) {
+    fail(`public/${file} canonical points at a .html URL`);
+  }
+}
+const sitemap = readFileSync(join(root, "public/sitemap.xml"), "utf8");
+if (sitemap.includes(".html</loc>")) fail("sitemap lists a .html URL");
+else ok("clean URLs in links, canonicals, sitemap");
+
+// 4. Inline scripts compile; TikTok + Pipedream connection UI present in app.
+for (const file of ["app.html", "admin.html", "index.html"]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  for (const m of text.matchAll(/<script>([\s\S]*?)<\/script>/g)) {
+    try { new vm.Script(m[1]); } catch (e) { fail(`public/${file} inline script does not compile: ${e.message}`); }
+  }
+}
+const app = readFileSync(join(root, "public/app.html"), "utf8");
+for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connections/tiktok/accounts",
+                      "pipedreamConnect", "/connections/pipedream/link"]) {
+  if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
+}
+ok("inline scripts compile; connection UI present");
+
+// 5. Frontend worker syntax (strip the generated PAGES line first).
+const workerCode = src.replace(/const PAGES = \{.*\};/s, "const PAGES = {};")
+  .replace("export default", "const _default =");
+try { new vm.Script(workerCode); ok("frontend worker compiles"); }
+catch (e) { fail(`src/index.ts does not compile: ${e.message}`); }
+
+if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
+console.log("\nAll checks passed.");

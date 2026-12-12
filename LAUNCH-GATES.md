@@ -8,6 +8,9 @@
 - Personal workspace bootstrap and workspace listing.
 - Private manual reminder create/list/delete.
 - Stripe Checkout/Portal routes gated on secrets and Price configuration.
+- Pipedream Connect account connections (apps/link/accounts/disconnect) and direct TikTok OAuth (start/callback/accounts/disconnect/revoke), with workspace UI for both.
+- Privacy export/revoke/account-deletion routes revoking Pipedream + TikTok connections.
+- Clean canonical URLs with .html→clean and http→https redirects, security headers, favicon, and embedded-page generation from `public/` (`npm run build:pages`, verified by `npm run check`).
 - Signed, timestamp-limited, idempotent Stripe webhook processing.
 - Same-origin browser POST enforcement and credentialed CORS.
 
@@ -17,8 +20,10 @@
 - [x] Resend sender and API key are configured; live same-origin sign-in-code request returned HTTP 200 (provider accepted the request).\n- [ ] Confirm actual inbox delivery and complete the sign-in/code/cookie test in Android/mobile browsers.
 - [ ] Add robust IP/device rate limiting, MFA/passkeys, account recovery, session management UI, and security testing.
 - [ ] Finish consent invitation, accept, scope review, revoke, and audit workflows.
-- [ ] Obtain official social-platform API approvals and implement each provider's documented OAuth flow. No scraping or password collection.
-- [ ] Encrypt provider refresh tokens with managed encryption and implement token rotation/disconnect.
+- [ ] **Pipedream production switch (owner):** in the Pipedream dashboard, move the Connect project to the production environment, complete any Pipedream production requirements/billing decision, then set `PIPEDREAM_ENVIRONMENT=production` in `worker/wrangler.jsonc` and redeploy the API Worker; re-test connect/disconnect with a real account. Live health on 2026-12-11 still reported `development`.
+- [ ] **TikTok production verification (owner):** confirm in the TikTok developer portal that the Social Watch app is approved for production (not sandbox/test users only), that Login Kit scopes in use (`user.info.basic` by default) are approved, and that production client key/secret are the ones in Cloudflare secrets; confirm redirect URI `https://www.socialwatch.net/api/connections/tiktok/callback`, privacy/terms URLs, and domain verification. Submit/complete app review with a demo video if not already approved.
+- [ ] Obtain direct-provider approvals before claiming them: Meta (business verification + App Review for a supported use case), X (developer terms + paid API credits — spend approval required), YouTube/Google (Cloud project, Data API v3, restricted API key, quota/audit if needed), LinkedIn (registered legal organization + Page super-admin verification + Community Management review), Reddit (written commercial-use permission/contract). No scraping or password collection.
+- [ ] Move TikTok token encryption to managed key encryption and implement token rotation (AES-GCM encryption at rest and disconnect/revoke are implemented).
 - [ ] Add secure evidence storage only if required, plus export and account deletion.
 - [ ] Add subscription entitlement checks before treating Premium as active.
 - [ ] Create Stripe test Price, configure test secrets, and pass full lifecycle tests. Live checkout remains off until separately approved.
@@ -26,9 +31,9 @@
 - [ ] Complete accessibility, mobile-browser, dependency, penetration, backup/restore, and production smoke tests.
 - [x] Verify live frontend, API health (HTTP 200), database connectivity, email-auth configuration, and same-origin CORS preflight (HTTP 204).\n- [ ] Verify the final deployed versions and complete browser session tests.
 
-## Provider and product truth
+## Provider and product truth (2026-12-11)
 
-Social Watch does not currently connect to Facebook, Instagram, X, LinkedIn, or other social providers. Manual reminders are not monitoring, do not inspect social accounts, and do not send notifications. The app must not imply otherwise.
+Social Watch is a consent-first social analytics site. Account connections are implemented via Pipedream Connect (platforms in the Pipedream catalog, authorized through provider OAuth, tokens held by Pipedream) and direct TikTok OAuth (encrypted tokens in D1, revoke on disconnect). Live health reported integrations enabled and TikTok configured, with Pipedream still in the **development** environment. No direct Meta, X, LinkedIn, YouTube, or Reddit approval is claimed; catalog availability is not direct approval. Connecting an account does not by itself enable automated monitoring or alerts. Manual reminders are not monitoring and do not send notifications.
 
 ## Owner inputs
 

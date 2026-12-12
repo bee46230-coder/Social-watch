@@ -75,7 +75,8 @@ Test email delivery and sign-in in a real browser. Test Stripe in test mode with
 ## Current feature boundaries
 
 - Email-code sign-in, session lookup/logout, default personal workspace creation, workspace listing, private manual reminders, subscription status, server-side Checkout/Portal routes, and signed/idempotent Stripe webhook processing are implemented in source.
-- No social-network provider is connected. Provider APIs and OAuth require platform approvals, app credentials, and each account owner's explicit authorization.
+- Account connections are implemented via Pipedream Connect and direct TikTok OAuth, each requiring the account owner's explicit authorization. Pipedream must be switched from the development to the production environment (`PIPEDREAM_ENVIRONMENT` in `worker/wrangler.jsonc`, currently `development`) and TikTok production approval/keys verified by the owner before production connections are claimed. No direct Meta/X/LinkedIn/YouTube/Reddit approval is configured.
+- Frontend pages are embedded in `src/index.ts` from `public/`; run `npm run build:pages` and `npm run check` after editing `public/`, before `wrangler deploy --config wrangler.jsonc`, or deployed pages will be stale.
 - Manual reminders are not automatic social monitoring or push/email notifications.
 - Evidence upload/storage, consent invitation/accept/revoke workflows, account export/deletion, MFA/passkeys, and subscription entitlement enforcement are not complete.
 - A source-code commit is not a deployment. Confirm the migration and deployment commands succeed in the owner's Cloudflare account.

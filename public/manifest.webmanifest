@@ -1,7 +1,7 @@
 {
   "name": "Social Watch",
   "short_name": "Social Watch",
-  "description": "A consent-first workspace preview with privacy resources and device-only reminders.",
+  "description": "Consent-first social analytics: connect accounts you own through authorized OAuth and keep control of your permissions.",
   "start_url": "/app",
   "display": "standalone",
   "background_color": "#080d16",
@@ -11,6 +11,18 @@
       "src": "/icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64",
+      "type": "image/x-icon",
       "purpose": "any"
     }
   ]

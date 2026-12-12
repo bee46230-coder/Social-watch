@@ -25,6 +25,10 @@ export interface Env {
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GOOGLE_YOUTUBE_SCOPES?: string;
+  META_APP_ID?: string;
+  META_APP_SECRET?: string;
+  META_SCOPES?: string;
+  META_GRAPH_VERSION?: string;
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -374,6 +378,136 @@ async function youtubeCallback(req:Request,env:Env,u:URL){
  return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&youtube=connected","cache-control":"no-store","set-cookie":clearCookie}});
 }
 
+
+const metaConfigured=(env:Env)=>Boolean(env.META_APP_ID&&env.META_APP_SECRET);
+const metaGraphVersion=(env:Env)=>(env.META_GRAPH_VERSION||"v21.0").trim();
+// Minimal read-only set. public_profile/email are standard access; pages_* and
+// instagram_* are advanced-access permissions that need Meta App Review (and
+// usually business verification) before general users can grant them. App-role
+// users/testers can grant them while the app is in development.
+const metaScopes=(env:Env)=>(env.META_SCOPES||"public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights").trim();
+const metaRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/meta/callback";
+async function metaGraph(env:Env,path:string,accessToken:string,params:Record<string,string>={},method="GET"){
+ const url=new URL("https://graph.facebook.com/"+metaGraphVersion(env)+path);
+ for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
+ url.searchParams.set("access_token",accessToken);
+ const r=await fetch(url.toString(),{method});
+ const d:any=await r.json().catch(()=>({}));
+ if(!r.ok||d?.error)throw new Error("Meta Graph request failed ("+r.status+(d?.error?.message?": "+String(d.error.message).slice(0,300):"")+").");
+ return d;
+}
+async function metaSnapshot(env:Env,accessToken:string){
+ const me=await metaGraph(env,"/me",accessToken,{fields:"id,name,email"});
+ let pages:any[]=[];
+ try{
+  // NOTE: /me/accounts also returns per-Page access tokens; they are never
+  // requested/stored here — only public Page + linked Instagram metadata.
+  const d=await metaGraph(env,"/me/accounts",accessToken,{fields:"id,name,category,fan_count,followers_count,instagram_business_account{id,username,name,profile_picture_url,followers_count,media_count}",limit:"100"});
+  pages=(Array.isArray(d.data)?d.data:[]).map((p:any)=>({
+   page_id:String(p.id||""),name:String(p.name||""),category:String(p.category||""),
+   fan_count:p.fan_count??null,followers_count:p.followers_count??null,
+   instagram:p.instagram_business_account?{
+    instagram_id:String(p.instagram_business_account.id||""),
+    username:String(p.instagram_business_account.username||""),
+    name:String(p.instagram_business_account.name||""),
+    profile_picture_url:String(p.instagram_business_account.profile_picture_url||""),
+    followers_count:p.instagram_business_account.followers_count??null,
+    media_count:p.instagram_business_account.media_count??null
+   }:null
+  }));
+ }catch{pages=[];}
+ return {
+  facebook_id:String(me.id||""),name:String(me.name||""),email:String(me.email||""),
+  pages,instagram_accounts:pages.filter((p:any)=>p.instagram).map((p:any)=>({page_id:p.page_id,page_name:p.name,...p.instagram})),
+  fetched_at:new Date().toISOString()
+ };
+}
+async function revokeMetaToken(env:Env,accessToken:string){
+ if(!metaConfigured(env))throw new Error("Meta credentials are not configured; the external token was not revoked.");
+ if(!accessToken)throw new Error("Meta token is missing; the external token was not revoked.");
+ await metaGraph(env,"/me/permissions",accessToken,{},"DELETE");
+ return true;
+}
+async function metaRevokeAllConnections(env:Env,userId:string){
+ const rows=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE user_id=? AND provider='meta' AND status='active'").bind(userId).all<any>();
+ const connections=rows.results||[];
+ if(connections.length&&!metaConfigured(env))throw new Error("Meta credentials are unavailable; local Meta permissions were not changed.");
+ let revoked=0;
+ for(const row of connections){
+  if(!row.token_ciphertext)throw new Error("An active Meta connection has no stored token; local permissions were not changed.");
+  let parsed:any;
+  try{parsed=JSON.parse(await decryptToken(env.META_APP_SECRET||"",String(row.token_ciphertext)))}catch{throw new Error("A stored Meta token could not be decrypted; local permissions were not changed.");}
+  await revokeMetaToken(env,String(parsed?.access_token||""));
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider='meta'").bind(row.id,userId).run();
+  revoked++;
+ }
+ return {configured:metaConfigured(env),revoked};
+}
+async function metaStart(req:Request,env:Env,u:URL,user:any){
+ const backOrigin=safeAppOrigin(u.origin,env);
+ if(!user)return Response.redirect(backOrigin+"/app?view=connections&meta=error&reason="+encodeURIComponent("Sign in first, then connect Facebook / Instagram."),302);
+ if(!metaConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&meta=error&reason="+encodeURIComponent("Meta app keys are not saved in Cloudflare yet."),302);
+ const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
+ const sig=await hmacHex(env.META_APP_SECRET||"",payload);
+ const state=payload+"."+sig;
+ const auth=new URL("https://www.facebook.com/"+metaGraphVersion(env)+"/dialog/oauth");
+ auth.searchParams.set("client_id",env.META_APP_ID||"");
+ auth.searchParams.set("redirect_uri",metaRedirectUri(env));
+ auth.searchParams.set("response_type","code");
+ auth.searchParams.set("scope",metaScopes(env));
+ auth.searchParams.set("state",state);
+ return new Response(null,{status:302,headers:{location:auth.toString(),"cache-control":"no-store","set-cookie":"sw_meta_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u)}});
+}
+async function metaCallback(req:Request,env:Env,u:URL){
+ const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";
+ const clearCookie="sw_meta_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);
+ const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:{location:originBase+"/app?view=connections&meta=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});
+ if(!metaConfigured(env))return fail(fallbackOrigin,"Meta app keys are not configured in Cloudflare.");
+ const errParam=u.searchParams.get("error_description")||u.searchParams.get("error");
+ const code=u.searchParams.get("code")||"";
+ const state=u.searchParams.get("state")||"";
+ const stateCookie=cookie(req,"sw_meta_state");
+ if(!state||!stateCookie||state!==stateCookie)return fail(fallbackOrigin,"Meta security check expired. Please click Connect Facebook / Instagram again.");
+ const [payload,sig]=state.split(".");
+ if(!payload||!sig)return fail(fallbackOrigin,"Invalid Meta state.");
+ if(sig!==await hmacHex(env.META_APP_SECRET||"",payload))return fail(fallbackOrigin,"Invalid Meta signature.");
+ let parsed:any;try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid Meta state payload.");}
+ const backOrigin=safeAppOrigin(String(parsed?.o||""),env);
+ if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"Meta sign-in timed out. Please try again.");
+ if(errParam)return fail(backOrigin,String(errParam));
+ if(!code)return fail(backOrigin,"Meta did not return an authorization code.");
+ const tokenUrl=new URL("https://graph.facebook.com/"+metaGraphVersion(env)+"/oauth/access_token");
+ tokenUrl.searchParams.set("client_id",env.META_APP_ID||"");
+ tokenUrl.searchParams.set("client_secret",env.META_APP_SECRET||"");
+ tokenUrl.searchParams.set("redirect_uri",metaRedirectUri(env));
+ tokenUrl.searchParams.set("code",code);
+ const tr=await fetch(tokenUrl.toString());
+ const td:any=await tr.json().catch(()=>({}));
+ if(!tr.ok||!td.access_token)return fail(backOrigin,String(td?.error?.message||("Meta token error ("+tr.status+")")));
+ let accessToken=String(td.access_token);
+ let expiresIn=Number(td.expires_in||0);
+ // Best-effort upgrade to a long-lived (~60 day) user token; keep the
+ // short-lived token if the exchange is unavailable.
+ try{
+  const longUrl=new URL("https://graph.facebook.com/"+metaGraphVersion(env)+"/oauth/access_token");
+  longUrl.searchParams.set("grant_type","fb_exchange_token");
+  longUrl.searchParams.set("client_id",env.META_APP_ID||"");
+  longUrl.searchParams.set("client_secret",env.META_APP_SECRET||"");
+  longUrl.searchParams.set("fb_exchange_token",accessToken);
+  const lr=await fetch(longUrl.toString());
+  const ld:any=await lr.json().catch(()=>({}));
+  if(lr.ok&&ld.access_token){accessToken=String(ld.access_token);expiresIn=Number(ld.expires_in||expiresIn);}
+ }catch{}
+ let snapshot:any=null;
+ try{snapshot=await metaSnapshot(env,accessToken)}catch{snapshot=null;}
+ const subject=snapshot?.name?String(snapshot.name)+(snapshot.facebook_id?" ("+snapshot.facebook_id+")":""):(snapshot?.facebook_id||"Facebook account");
+ const scopes=metaScopes(env).split(",").map((x:string)=>x.trim()).filter(Boolean);
+ const encrypted=await encryptToken(env.META_APP_SECRET||"",JSON.stringify({access_token:accessToken,facebook_id:snapshot?.facebook_id||"",expires_at:expiresIn?unix()+expiresIn:0}));
+ await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='meta' AND status='active'").bind(String(parsed.u)).run();
+ await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"meta",subject,JSON.stringify(scopes),encrypted,JSON.stringify(snapshot||{})).run();
+ return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&meta=connected","cache-control":"no-store","set-cookie":clearCookie}});
+}
+
 async function stripeWebhook(req:Request,env:Env){
  if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
  const raw=await req.text(),header=req.headers.get("stripe-signature")||"";
@@ -403,15 +537,17 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
  if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
+ if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed,u);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"+cookieDomainAttr(u)});}
  if(u.pathname==="/api/connections/tiktok/callback"&&req.method==="GET")return tiktokCallback(req,env,u);
  if(u.pathname==="/api/connections/youtube/callback"&&req.method==="GET")return youtubeCallback(req,env,u);
+ if(u.pathname==="/api/connections/meta/callback"&&req.method==="GET")return metaCallback(req,env,u);
  const user=await userFor(req,env);
  if(u.pathname==="/api/connections/tiktok/start"&&req.method==="GET")return tiktokStart(req,env,u,user);
  if(u.pathname==="/api/connections/youtube/start"&&req.method==="GET")return youtubeStart(req,env,u,user);
+ if(u.pathname==="/api/connections/meta/start"&&req.method==="GET")return metaStart(req,env,u,user);
  if(u.pathname==="/api/connections/tiktok/accounts"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='tiktok' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
@@ -472,6 +608,40 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
   return json({ok:true,external_revocation:"confirmed"},200,allowed);
  }
+ if(u.pathname==="/api/connections/meta/accounts"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,token_ciphertext,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='meta' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
+  const accounts=[];
+  for(const r of (rows.results||[]) as any[]){
+   let metadata:any={};try{metadata=JSON.parse(r.metadata_json||"{}")}catch{metadata={}}
+   let statsError="";
+   if(metaConfigured(env)&&r.token_ciphertext){
+    try{
+     const parsed=JSON.parse(await decryptToken(env.META_APP_SECRET||"",String(r.token_ciphertext)));
+     if(parsed?.access_token){
+      const snapshot=await metaSnapshot(env,String(parsed.access_token));
+      metadata=snapshot;
+      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='meta'").bind(JSON.stringify(snapshot),r.id,user.id).run();
+     }
+    }catch(e){statsError=e instanceof Error?e.message:"Could not refresh Facebook / Instagram details.";}
+   }
+   accounts.push({id:r.id,name:metadata.name||r.provider_subject||"Facebook account",facebook_id:metadata.facebook_id||"",email:metadata.email||"",pages:Array.isArray(metadata.pages)?metadata.pages:[],instagram_accounts:Array.isArray(metadata.instagram_accounts)?metadata.instagram_accounts:[],stats_fetched_at:metadata.fetched_at||r.last_sync_at||null,stats_error:statsError||undefined,scopes:(()=>{try{return JSON.parse(r.scopes_json||"[]")}catch{return []}})(),status:r.status,created_at:r.created_at});
+  }
+  return json({configured:metaConfigured(env),accounts},200,allowed);
+ }
+ if(u.pathname.startsWith("/api/connections/meta/accounts/")&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const cid=decodeURIComponent(u.pathname.slice("/api/connections/meta/accounts/".length));
+  const row=await env.DB.prepare("SELECT id,token_ciphertext FROM social_connections WHERE id=? AND user_id=? AND provider='meta' AND status='active'").bind(cid,user.id).first<any>();
+  if(!row)return json({error:"not_found"},404,allowed);
+  try{
+   if(!row.token_ciphertext)return json({error:"meta_token_missing",message:"The stored Meta token is missing. The local connection was left unchanged."},502,allowed);
+   const parsed=JSON.parse(await decryptToken(env.META_APP_SECRET||"",String(row.token_ciphertext)));
+   await revokeMetaToken(env,String(parsed?.access_token||""));
+  }catch(e){return json({error:"meta_disconnect_failed",message:e instanceof Error?e.message:"Meta rejected the revocation. The local connection was left unchanged."},502,allowed)}
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
+  return json({ok:true,external_revocation:"confirmed"},200,allowed);
+ }
   if(u.pathname==="/api/intelligence/summary"&&req.method==="POST"){
    if(!user)return json({error:"unauthorized"},401,allowed);
    if(!env.OPENAI_API_KEY)return json({error:"openai_not_configured",message:"OpenAI is not configured on this Worker."},503,allowed);
@@ -500,7 +670,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env)}},200,allowed);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env)}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
@@ -523,17 +693,19 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   let pipedream:{configured:boolean,revoked:number}={configured:false,revoked:0};
   let tiktok:{configured:boolean,revoked:number}={configured:false,revoked:0};
   let youtube:{configured:boolean,revoked:number}={configured:false,revoked:0};
+  let meta:{configured:boolean,revoked:number}={configured:false,revoked:0};
   try{
    pipedream=await pipedreamRevokeAllAccounts(env,user.id);
    tiktok=await tiktokRevokeAllConnections(env,user.id);
    youtube=await youtubeRevokeAllConnections(env,user.id);
+   meta=await metaRevokeAllConnections(env,user.id);
   }catch(e){return json({error:"external_revocation_failed",message:(e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed.")+" If another provider was already revoked, that provider's remote revocation may have completed; retry to finish remaining connections."},502,allowed)}
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked,youtube_accounts:youtube.revoked},message:"External Pipedream, TikTok, and YouTube authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked,youtube_accounts:youtube.revoked,meta_accounts:meta.revoked},message:"External Pipedream, TikTok, YouTube, and Meta authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);
@@ -544,6 +716,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   try{
    await tiktokRevokeAllConnections(env,user.id);
    await youtubeRevokeAllConnections(env,user.id);
+   await metaRevokeAllConnections(env,user.id);
    await pipedreamDeleteUser(env,user.id);
   }catch(e){return json({error:"external_account_deletion_failed",message:(e instanceof Error?e.message:"Could not revoke all external authorizations. Social Watch account data was not deleted.")+" Any provider revocations already confirmed may have completed; retry account deletion to finish cleanup."},502,allowed)}
   await env.DB.batch([

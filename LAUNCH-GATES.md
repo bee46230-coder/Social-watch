@@ -8,8 +8,8 @@
 - Personal workspace bootstrap and workspace listing.
 - Private manual reminder create/list/delete.
 - Stripe Checkout/Portal routes gated on secrets and Price configuration.
-- Direct TikTok and YouTube/Google OAuth (start/callback/accounts/disconnect/revoke, free) with workspace UI; Pipedream Connect (apps/link/accounts/disconnect) for development/testing only.
-- Privacy export/revoke/account-deletion routes revoking Pipedream + TikTok + YouTube connections.
+- Direct TikTok, YouTube/Google, and Meta Facebook/Instagram OAuth (start/callback/accounts/disconnect/revoke, free) with workspace UI; Pipedream Connect (apps/link/accounts/disconnect) for development/testing only.
+- Privacy export/revoke/account-deletion routes revoking Pipedream + TikTok + YouTube + Meta connections.
 - Clean canonical URLs with .html→clean and http→https redirects, security headers, favicon, and embedded-page generation from `public/` (`npm run build:pages`, verified by `npm run check`).
 - Signed, timestamp-limited, idempotent Stripe webhook processing.
 - Same-origin browser POST enforcement and credentialed CORS.
@@ -22,7 +22,8 @@
 - [ ] Finish consent invitation, accept, scope review, revoke, and audit workflows.
 - [ ] **YouTube/Google free setup (owner):** Google Cloud project, enable YouTube Data API v3, OAuth consent screen (External, `youtube.readonly`, test users first, verification for general public), Web OAuth client with redirect `https://www.socialwatch.net/api/connections/youtube/callback`, `GOOGLE_CLIENT_ID` var + `GOOGLE_CLIENT_SECRET` Worker secret, apply migrations, deploy, verify `youtube_configured: true`. Pipedream production is a paid plan ($150/mo) — intentionally not used; Pipedream stays development/testing only.
 - [ ] **TikTok production verification (owner):** confirm in the TikTok developer portal that the Social Watch app is approved for production (not sandbox/test users only), that Login Kit scopes in use (`user.info.basic` by default) are approved, and that production client key/secret are the ones in Cloudflare secrets; confirm redirect URI `https://www.socialwatch.net/api/connections/tiktok/callback`, privacy/terms URLs, and domain verification. Submit/complete app review with a demo video if not already approved.
-- [ ] Obtain direct-provider approvals before claiming them: Meta (business verification + App Review for a supported use case), X (developer terms + paid API credits — spend approval required), YouTube/Google verification for general users (free setup above), restricted API key, quota/audit if needed), LinkedIn (registered legal organization + Page super-admin verification + Community Management review), Reddit (written commercial-use permission/contract). No scraping or password collection.
+- [ ] **Meta free setup (owner):** create Meta app + Facebook Login, redirect `https://www.socialwatch.net/api/connections/meta/callback`, app-role testers (Instagram Business/Creator linked to a managed Page), set `META_APP_ID`/`META_APP_SECRET`, test connect/disconnect; then business verification + App Review for advanced permissions/general users.
+- [ ] Obtain direct-provider approvals before claiming them: Meta App Review (above), X (developer terms + paid API credits — spend approval required), YouTube/Google verification for general users (free setup above), restricted API key, quota/audit if needed), LinkedIn (registered legal organization + Page super-admin verification + Community Management review), Reddit (written commercial-use permission/contract). No scraping or password collection.
 - [ ] Move TikTok token encryption to managed key encryption and implement token rotation (AES-GCM encryption at rest and disconnect/revoke are implemented).
 - [ ] Add secure evidence storage only if required, plus export and account deletion.
 - [ ] Add subscription entitlement checks before treating Premium as active.

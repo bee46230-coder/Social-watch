@@ -30,7 +30,7 @@ Users will see the provider name and source link for every returned item. Social
 |---|---|---|
 | Pipedream Connect (catalog platforms) | Apps/link/accounts/disconnect + UI | **Development/testing only — production is a paid plan ($150/mo) Social Watch does not use.** Free route is direct provider OAuth (TikTok, YouTube). Only revisit if revenue covers it. |
 | TikTok (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, encrypted tokens | Keys configured per live health. Owner: verify production app review, approved scopes, production keys, redirect URI, domain verification in TikTok portal. |
-| Meta Facebook/Instagram (direct) | None (Pipedream catalog only) | No direct approval. Owner: business verification, supported use case, App Review. |
+| Meta Facebook/Instagram (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, encrypted tokens, Page + linked Instagram snapshot | **Implemented, free.** Owner: create Meta app + Facebook Login, redirect URI, app-role testers; business verification + App Review for advanced permissions/general users. |
 | X (direct) | None (Pipedream catalog only) | No direct approval. Owner: developer terms/app setup + explicit spend approval for paid API credits. |
 | YouTube/Google (direct) | OAuth start/callback/accounts/disconnect-revoke + UI, `youtube.readonly`, encrypted tokens, channel stats | **Implemented, free.** Owner: Google Cloud project, enable YouTube Data API v3, OAuth consent screen + Web client with redirect `https://www.socialwatch.net/api/connections/youtube/callback`, set `GOOGLE_CLIENT_ID` var + `GOOGLE_CLIENT_SECRET` Worker secret. Testing mode = listed test users only; verification required for general public. |
 | LinkedIn (direct) | None (Pipedream catalog only) | No direct approval. Owner: registered legal organization, verified Page super-admin, Community Management review. |
@@ -66,9 +66,10 @@ Users will see the provider name and source link for every returned item. Social
 - Advanced Access and App Review FAQ: https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/data-handling-questions/faqs
 - Data handling and business verification: https://developers.facebook.com/docs/resp-plat-initiatives/individual-processes/data-handling-questions/tutorial
 - Proposed initial use: do not request broad public-person lookup. First investigate only approved, documented use cases for a consenting user's own professional/creator account or Page and the content that account is authorized to manage.
-- Minimum scope: none until the precise supported use case is confirmed in the current Meta product catalog. Do not request permissions merely because they sound useful.
+- Implemented use: the consenting account owner connects their own Facebook account; Social Watch shows their profile, Pages they manage, and linked Instagram Business/Creator accounts (`/me`, `/me/accounts`). No public-person lookup, no posting/messaging scopes.
+- Minimum scope: `public_profile,email` (standard access) + `pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights` (advanced access — App Review, usually with business verification, required before general users can grant them; app-role users/testers can grant them in development).
 - Feasibility: Meta's standard/advanced access rules distinguish app-role testers from general users; advanced permissions/features may require a verified business and App Review. The ordinary Instagram Graph API is not a general-purpose API for searching arbitrary personal profiles or their entire interaction histories.
-- Owner gate: business verification and authorized administrator actions may be required. Owner must verify the legal business and submit the actual data-handling answers and App Review.
+- Owner gate (free, exact steps): (1) developers.facebook.com → create app (Social Watch; privacy/terms/site URLs on socialwatch.net). (2) Add Facebook Login product; Valid OAuth Redirect URI exactly `https://www.socialwatch.net/api/connections/meta/callback`. (3) Add owner/testers under App Roles; Instagram must be Business/Creator linked to a managed Facebook Page. (4) App ID → `META_APP_ID` in `worker/wrangler.jsonc`; App Secret → Worker secret `META_APP_SECRET` only. (5) Deploy, verify `/api/health` `meta_configured: true`, test connect/disconnect as app-role user. (6) Business verification + App Review with screencast, then switch app Live for general users. No payment required.
 
 ### TikTok
 
@@ -104,7 +105,8 @@ Users will see the provider name and source link for every returned item. Social
 - Pipedream Connect is implemented end to end: app catalog search, connect-link creation, connected-account listing, and disconnect (`/api/connections/pipedream/*`), with workspace UI. Live health reports it enabled, in the **development** environment.
 - Direct TikTok OAuth is implemented end to end: start/callback with signed state, encrypted token storage in D1, account listing, and disconnect with TikTok token revocation (`/api/connections/tiktok/*`), with workspace UI. Live health reports TikTok configured; production app-review status must be verified by the owner in the TikTok portal.
 - Direct YouTube/Google OAuth is implemented end to end in code (`/api/connections/youtube/*`, `youtube.readonly`, encrypted tokens, channel stats, disconnect with Google token revocation, workspace UI); it becomes usable once the owner completes the free Google Cloud setup above — `youtube_configured` in `/api/health` reports whether keys are set.
-- Privacy export, consent revocation, and account deletion routes revoke Pipedream, TikTok, and YouTube connections.
+- Direct Meta (Facebook + Instagram) OAuth is implemented end to end in code (`/api/connections/meta/*`, read-only scopes, encrypted tokens, Page/Instagram snapshot, disconnect via `DELETE /me/permissions`, workspace UI); it becomes usable once the owner creates the Meta app and sets `META_APP_ID`/`META_APP_SECRET`, and general-user use of advanced permissions needs App Review.
+- Privacy export, consent revocation, and account deletion routes revoke Pipedream, TikTok, YouTube, and Meta connections.
 - The product's stated principles prohibit private-message access, password collection, covert monitoring, and unsupported relationship conclusions.
 - Still required before production claims: Google Cloud OAuth client + consent-screen verification for general users, TikTok production verification, managed token-key encryption + rotation, and each direct provider's approval below. Pipedream production is paid and intentionally not used.
 
@@ -144,7 +146,7 @@ These cannot truthfully be completed by an assistant without the account holder'
 
 1. **YouTube/Google free setup** — owner completes the Google Cloud steps above; deploy; test connect/disconnect as a test user; submit consent-screen verification for general users. Pipedream stays development/testing (paid production not used).
 2. **TikTok production verification** — owner confirms app review approval, production keys in Cloudflare secrets, approved scopes, redirect URI, and domain verification; submit review/demo if not approved.
-3. Meta — assess a narrow, actually supported consenting-account/Page use case; business verification + App Review; do not promise arbitrary public profile search.
+3. **Meta free setup** — owner creates the Meta app/Facebook Login, sets keys, tests as app-role user; then business verification + App Review for general users. Do not promise arbitrary public profile search.
 4. Additional direct free providers as feasible; YouTube public search/comments only if a real feature needs it, within default quota.
 5. X public read/search access — only with explicit owner spend approval for API credits.
 6. Reddit — hold until written commercial permission and product-scope compatibility are confirmed.

@@ -21,7 +21,8 @@ Consent-first social analytics: connect accounts you own through authorized OAut
 - Pipedream Connect integration (`/api/connections/pipedream/apps|link|accounts`, disconnect) for platforms available in the Pipedream catalog, authorized by each account owner through provider OAuth; tokens for those connections are held by Pipedream.
 - Direct TikTok OAuth (`/api/connections/tiktok/start|callback|accounts`, disconnect/revoke) with AES-GCM-encrypted token storage in D1 and a Connect TikTok UI in the workspace.
 - Direct YouTube/Google OAuth (`/api/connections/youtube/start|callback|accounts`, disconnect/revoke) with `youtube.readonly` scope, AES-GCM-encrypted token storage in D1, channel name/ID/subscriber/video/view stats, and a Connect YouTube UI. Free: no paid plan; needs the owner's Google Cloud OAuth client (see provider pack).
-- Privacy export/revoke/account-deletion routes that revoke Pipedream, TikTok, and YouTube connections.
+- Direct Meta (Facebook + Instagram) OAuth (`/api/connections/meta/start|callback|accounts`, disconnect/revoke) with read-only scopes, AES-GCM-encrypted token storage in D1, Page + linked Instagram Business/Creator snapshot, and a Connect Facebook / Instagram UI. Free; advanced permissions need Meta App Review for general users (below).
+- Privacy export/revoke/account-deletion routes that revoke Pipedream, TikTok, YouTube, and Meta connections.
 - Stripe Checkout and Customer Portal routes gated on Worker secrets and an existing Stripe Price.
 - Signature-verified, timestamp-limited, idempotent Stripe subscription webhook.
 - D1 schema migrations and a one-command Cloudflare deployment script.
@@ -65,5 +66,14 @@ Social Watch is intended to be free for all users; core access will not require 
 4. APIs & Services → Credentials → Create OAuth client ID → **Web application**; authorized redirect URI exactly `https://www.socialwatch.net/api/connections/youtube/callback`.
 5. Put the client ID in `worker/wrangler.jsonc` as `GOOGLE_CLIENT_ID` (client IDs are not secret), and set the client secret as a Worker secret only: `npx wrangler secret put GOOGLE_CLIENT_SECRET --config worker/wrangler.jsonc`. Never commit the secret.
 6. Apply D1 migrations (adds `social_connections.metadata_json`), deploy the API Worker, then check `/api/health` shows `youtube_configured: true` and test Connect YouTube in `/app`.
+
+## Free Meta (Facebook + Instagram) setup (owner, no cost)
+
+1. At [Meta for Developers](https://developers.facebook.com/), create an app (type: **Business** or **Consumer** with Facebook Login; use the Social Watch name, contact email, privacy `https://www.socialwatch.net/privacy`, terms `https://www.socialwatch.net/terms`, site `https://www.socialwatch.net`).
+2. Add the **Facebook Login** product (and **Instagram Graph API** if offered); under Facebook Login → Settings, add Valid OAuth Redirect URI exactly `https://www.socialwatch.net/api/connections/meta/callback`.
+3. Requested scopes: `public_profile,email` (standard access) plus `pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights` (advanced access — these need **App Review**, and usually **business verification**, before general users can grant them; app admins/developers/testers can grant them while the app is in development).
+4. Add yourself (and any testers) under App Roles; Instagram must be a **Business or Creator** account linked to a Facebook Page you manage, or no Instagram account will be returned.
+5. Put the App ID in `worker/wrangler.jsonc` as `META_APP_ID` (app IDs are not secret), and set the App Secret as a Worker secret only: `npx wrangler secret put META_APP_SECRET --config worker/wrangler.jsonc`. Never commit the secret.
+6. Deploy the API Worker, check `/api/health` shows `meta_configured: true`, test Connect Facebook / Instagram in `/app` as an app-role user, then complete business verification + App Review (screencast showing the connect flow and how Page/Instagram data is used) and switch the app to Live for general users.
 
 Never commit API keys, passwords, access tokens, private evidence, or environment files.

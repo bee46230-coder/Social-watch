@@ -15,7 +15,14 @@
     // GOOGLE_CLIENT_SECRET must be set as a Worker secret, never here:
     //   npx wrangler secret put GOOGLE_CLIENT_SECRET --config worker/wrangler.jsonc
     "GOOGLE_CLIENT_ID": "594335624077-89gacf56jk1ekcf1mcjps2ampv69i7l0.apps.googleusercontent.com",
-    "GOOGLE_YOUTUBE_SCOPES": "https://www.googleapis.com/auth/youtube.readonly"
+    "GOOGLE_YOUTUBE_SCOPES": "https://www.googleapis.com/auth/youtube.readonly",
+    // Free direct Meta (Facebook + Instagram) OAuth. Replace META_APP_ID with
+    // the App ID from developers.facebook.com (app IDs are not secret).
+    // META_APP_SECRET must be set as a Worker secret, never here:
+    //   npx wrangler secret put META_APP_SECRET --config worker/wrangler.jsonc
+    "META_APP_ID": "",
+    "META_GRAPH_VERSION": "v21.0",
+    "META_SCOPES": "public_profile,email,pages_show_list,pages_read_engagement,instagram_basic,instagram_manage_insights"
   },
   "d1_databases": [
     {

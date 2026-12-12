@@ -69,6 +69,7 @@ for (const file of ["app.html", "admin.html", "index.html"]) {
 const app = readFileSync(join(root, "public/app.html"), "utf8");
 for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connections/tiktok/accounts",
                       "youtubeConnect", "/connections/youtube/start", "/connections/youtube/accounts",
+                      "metaConnect", "/connections/meta/start", "/connections/meta/accounts",
                       "pipedreamConnect", "/connections/pipedream/link"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
 }

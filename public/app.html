@@ -114,7 +114,7 @@
 
 <section class="view" id="compatibility">
 <div class="welcome"><div><h2>Relationship Compatibility</h2><p>Explore how age and life stage, mindset, and background experiences may shape your strengths and struggles as a couple — and where a good conversation can prevent friction.</p></div></div>
-<div class="notice"><span>ⓘ</span><div><b>A conversation starter, not a diagnosis.</b> This reflective quiz is not scientific, medical, or psychological advice, and it cannot predict whether a relationship will succeed. Age, background, culture, or past experience do not determine who someone is or how a couple will do. Answers stay in this browser only — nothing is uploaded. Skip anything you do not want to answer.</div></div>
+<div class="notice"><span>ⓘ</span><div><b>A conversation starter, not a diagnosis.</b> Built for couples, and the mindset/boundaries questions also work as a friendship reflection — answer solo about a friendship, or compare only with a friend who willingly answers too. This reflective quiz is not scientific, medical, or psychological advice, and it cannot predict whether a relationship will succeed. Age, background, culture, or past experience do not determine who someone is or how a couple will do. Answers stay in this browser only — nothing is uploaded. Skip anything you do not want to answer.</div></div>
 <div class="card" style="margin-bottom:14px">
 <div class="formrow" role="tablist" aria-label="Compatibility mode">
 <button class="btn primary" id="compatModeSolo" type="button">Solo reflection</button>
@@ -139,13 +139,15 @@
 
 
 <section class="view" id="advisor">
-<div class="welcome"><div><h2>Ask Social Watch</h2><p>An interactive advisor that reviews the facts <b>you</b> share — what you observed, what it could mean, what is still unknown — and helps you decide what to do next.</p></div></div>
+<div class="welcome"><div><h2>Ask Social Watch</h2><p>An interactive advisor that reviews the facts <b>you</b> share — what you observed, what it could mean, what is still unknown — and helps you decide what to do next — romantic relationships <b>and friendships</b>: loyalty, trust, drifting apart, conflict, and boundaries.</p></div></div>
 <div class="notice"><span>ⓘ</span><div><b>What it will not do:</b> it cannot tell you whether someone is cheating, give a cheating probability, or predict whether you will work out. No advisor honestly can from a description. It <b>will</b> separate facts from interpretations, flag inconsistencies <i>and</i> innocent explanations, look at communication/trust patterns, and give you next steps and words for the conversation. It is not therapy, medical, legal, or investigative advice. If you feel unsafe or controlled, prioritize safety and trusted support; in immediate danger contact local emergency services. Thoughts of self-harm: in the US call/text <b>988</b>.</div></div>
 <div class="card">
 <div class="chiprow" aria-label="Starter prompts">
 <button class="chip" type="button" data-advisor-starter="I found something that worries me. Here is exactly what I observed, and what my partner said about it: ">I found X — what does it mean?</button>
 <button class="chip" type="button" data-advisor-starter="Are we right for each other? Here is how we communicate, handle conflict, and what we each want: ">Are we right for each other?</button>
 <button class="chip" type="button" data-advisor-starter="How do I bring this up without it becoming a fight? The situation is: ">How do I bring this up?</button>
+<button class="chip" type="button" data-advisor-starter="This is about a friendship. I feel like we are drifting apart / it has become one-sided. What I have observed is: ">Friendship drifting apart</button>
+<button class="chip" type="button" data-advisor-starter="This is about a friendship and trust/loyalty. Something happened that hurt me, and what was said was: ">Friendship trust / loyalty</button>
 <button class="chip" type="button" data-advisor-starter="My partner's story changed. First they said one thing, then another. The details are: ">Their story changed</button>
 </div>
 <div id="advisorChat" aria-live="polite" style="display:grid;gap:12px;margin:18px 0"></div>
@@ -1083,6 +1085,7 @@ try{var saved=JSON.parse(localStorage.getItem("sw_compatibility")||"null");
   if(/late|bar|friend saw|where were|alibi|work/.test(t))flags.push("Whereabouts gaps: one mismatch can be miscommunication. A repeated pattern of unexplained gaps is different — track dates and what was said, calmly and factually.");
   if(/right for each other|work out|compatible|future|goals|kids|money|move/.test(t))flags.push("Compatibility: nobody can promise an outcome. What predicts a workable relationship is alignment on goals/values, repair after conflict, honesty under pressure, and both people willing to adjust. Use the Compatibility tool together and compare answers.");
   if(/fight|argue|shout|silent|ignore|defensive|blame/.test(t))flags.push("Conflict pattern: how you fight matters more than whether you fight. Contempt, stonewalling, and blame erode trust; pausing, listening, and repairing rebuild it.");
+  if(/friend|friendship|drifting|one-sided|loyal/.test(t))flags.push("Friendship pattern: drifting apart often reflects life stage, workload, or a new relationship rather than disloyalty — but one-sided effort over a long period is still information. A friend's motives cannot be declared from outside; observed behavior, responsiveness to a direct check-in, and respect for boundaries are what you can judge.");
   if(!flags.length)flags.push("Look for patterns over time, not single moments: consistency between words and actions, willingness to answer reasonable questions, and repair after hurt are the strongest signals available to you.");
   lines.push("\n2) Patterns to weigh\n• "+flags.join("\n• "));
   lines.push("\n3) Innocent explanations to rule in or out\nFor each worrying sign, name at least one innocent explanation and what evidence would support it. If your partner's explanation is consistent, checkable in ordinary ways, and their behavior otherwise matches their words, weigh that too.");

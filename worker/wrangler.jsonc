@@ -7,7 +7,7 @@
   "vars": {
     "APP_ORIGIN": "https://www.socialwatch.net",
     "STRIPE_PRICE_ID": "price_1UmJ596V7DohW13jfeZuzQU3",
-    "BILLING_ENABLED": "false",
+    "BILLING_ENABLED": "true",
     "PIPEDREAM_PROJECT_ID": "proj_yesZrdx",
     "PIPEDREAM_ENVIRONMENT": "development",
     // Free direct YouTube/Google OAuth. Replace GOOGLE_CLIENT_ID with the

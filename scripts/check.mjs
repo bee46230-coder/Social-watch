@@ -71,7 +71,9 @@ for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connection
                       "youtubeConnect", "/connections/youtube/start", "/connections/youtube/accounts",
                       "metaConnect", "/connections/meta/start", "/connections/meta/accounts",
                       "linkedinConnect", "/connections/linkedin/start", "/connections/linkedin/accounts",
-                      "pipedreamConnect", "/connections/pipedream/link"]) {
+                      "pipedreamConnect", "/connections/pipedream/link",
+                      "photoFiles", "reverseUrl", "lens.google.com/uploadbyurl",
+                      "does not identify people or faces"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
 }
 ok("inline scripts compile; connection UI present");

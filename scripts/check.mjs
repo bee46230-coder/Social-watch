@@ -110,5 +110,10 @@ for (const file of ["index.html", "about.html", "guide.html", "checklist.html",
     fail(`public/${file} missing OG/Twitter tags`);
 }
 ok("SEO landing pages, OG tags, sitemap entries present");
+for (const file of ["index.html", "app.html"]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  if (!text.includes("buy.stripe.com/14AeV6aBcckSaqc8Od5os03")) fail(`public/${file} missing support link`);
+}
+ok("support link present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");

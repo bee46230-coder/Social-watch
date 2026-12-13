@@ -32,6 +32,9 @@ export interface Env {
   LINKEDIN_CLIENT_ID?: string;
   LINKEDIN_CLIENT_SECRET?: string;
   LINKEDIN_SCOPES?: string;
+  SNAPCHAT_CLIENT_ID?: string;
+  SNAPCHAT_CLIENT_SECRET?: string;
+  SNAPCHAT_SCOPES?: string;
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -606,6 +609,93 @@ async function linkedinCallback(req:Request,env:Env,u:URL){
  return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&linkedin=connected","cache-control":"no-store","set-cookie":clearCookie}});
 }
 
+// Free direct Snapchat Login Kit OAuth2 (server-side code flow + PKCE).
+// Identity only: display name, app-specific external ID, Bitmoji avatar.
+// Login Kit provides no messages, snaps, friends, or contacts access.
+// Staging client ID works for listed testers; the Production client ID
+// requires Snap app review/approval before general users can connect.
+const snapchatConfigured=(env:Env)=>Boolean(env.SNAPCHAT_CLIENT_ID&&env.SNAPCHAT_CLIENT_SECRET);
+const snapchatScopes=(env:Env)=>(env.SNAPCHAT_SCOPES||"https://auth.snapchat.com/oauth2/api/user.display_name https://auth.snapchat.com/oauth2/api/user.external_id https://auth.snapchat.com/oauth2/api/user.bitmoji.avatar").trim();
+const snapchatRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/snapchat/callback";
+const b64uBytes=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+async function snapchatProfile(accessToken:string){
+ const r=await fetch("https://kit.snapchat.com/v1/me",{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},body:JSON.stringify({query:"{me{displayName externalId bitmoji{avatar}}}"})});
+ const d:any=await r.json().catch(()=>({}));
+ const me=d?.data?.me;
+ if(!r.ok||!me)throw new Error("Snapchat profile lookup failed ("+r.status+").");
+ return {
+  snapchat_id:String(me.externalId||""),
+  name:String(me.displayName||""),
+  picture_url:String(me.bitmoji?.avatar||""),
+  fetched_at:new Date().toISOString()
+ };
+}
+// Snapchat documents no server token-revocation endpoint for Login Kit;
+// disconnect clears Social Watch's stored token, and the user can also
+// revoke access in Snapchat Settings. Never claim external revocation.
+async function snapchatRevokeAllConnections(env:Env,userId:string){
+ const rows=await env.DB.prepare("SELECT id FROM social_connections WHERE user_id=? AND provider='snapchat' AND status='active'").bind(userId).all<any>();
+ let revoked=0;
+ for(const row of (rows.results||[])){
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider='snapchat'").bind(row.id,userId).run();
+  revoked++;
+ }
+ return {configured:snapchatConfigured(env),revoked};
+}
+async function snapchatStart(req:Request,env:Env,u:URL,user:any){
+ const backOrigin=safeAppOrigin(u.origin,env);
+ if(!user)return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Sign in first, then connect Snapchat."),302);
+ if(!snapchatConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Snapchat app keys are not saved in Cloudflare yet. The Snap developer app still needs to be created and its keys added."),302);
+ const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
+ const sig=await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload);
+ const state=payload+"."+sig;
+ const verifier=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));
+ const challenge=b64uBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
+ const auth=new URL("https://accounts.snapchat.com/accounts/oauth2/auth");
+ auth.searchParams.set("response_type","code");
+ auth.searchParams.set("client_id",env.SNAPCHAT_CLIENT_ID||"");
+ auth.searchParams.set("redirect_uri",snapchatRedirectUri(env));
+ auth.searchParams.set("scope",snapchatScopes(env));
+ auth.searchParams.set("state",state);
+ auth.searchParams.set("code_challenge",challenge);
+ auth.searchParams.set("code_challenge_method","S256");
+ const headers=new Headers({location:auth.toString(),"cache-control":"no-store"});
+ headers.append("set-cookie","sw_snapchat_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u));
+ headers.append("set-cookie","sw_snapchat_verifier="+verifier+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u));
+ return new Response(null,{status:302,headers});
+}
+async function snapchatCallback(req:Request,env:Env,u:URL){
+ const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";
+ const clearCookies=(h:Headers)=>{h.append("set-cookie","sw_snapchat_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u));h.append("set-cookie","sw_snapchat_verifier=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u));return h;};
+ const fail=(originBase:string,reason:string)=>new Response(null,{status:302,headers:clearCookies(new Headers({location:originBase+"/app?view=connections&snapchat=error&reason="+encodeURIComponent(reason),"cache-control":"no-store"}))});
+ if(!snapchatConfigured(env))return fail(fallbackOrigin,"Snapchat app keys are not configured in Cloudflare.");
+ const errParam=u.searchParams.get("error_description")||u.searchParams.get("error");
+ const code=u.searchParams.get("code")||"";
+ const state=u.searchParams.get("state")||"";
+ const stateCookie=cookie(req,"sw_snapchat_state");
+ const verifier=cookie(req,"sw_snapchat_verifier");
+ if(!state||!stateCookie||state!==stateCookie||!verifier)return fail(fallbackOrigin,"Snapchat security check expired. Please click Connect Snapchat again.");
+ const [payload,sig]=state.split(".");
+ if(!payload||!sig)return fail(fallbackOrigin,"Invalid Snapchat state.");
+ if(sig!==await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload))return fail(fallbackOrigin,"Invalid Snapchat signature.");
+ let parsed:any;try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid Snapchat state payload.");}
+ const backOrigin=safeAppOrigin(String(parsed?.o||""),env);
+ if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"Snapchat sign-in timed out. Please try again.");
+ if(errParam)return fail(backOrigin,String(errParam));
+ if(!code)return fail(backOrigin,"Snapchat did not return an authorization code.");
+ const tr=await fetch("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:env.SNAPCHAT_CLIENT_ID||"",client_secret:env.SNAPCHAT_CLIENT_SECRET||"",code_verifier:verifier})});
+ const td:any=await tr.json().catch(()=>({}));
+ if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("Snapchat token error ("+tr.status+")")));
+ let profile:any=null;
+ try{profile=await snapchatProfile(String(td.access_token))}catch{profile=null;}
+ const subject=profile?.name?String(profile.name)+(profile.snapchat_id?" ("+profile.snapchat_id+")":""):(profile?.snapchat_id||"Snapchat account");
+ const scopes=String(td.scope||snapchatScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);
+ const encrypted=await encryptToken(env.SNAPCHAT_CLIENT_SECRET||"",JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",snapchat_id:profile?.snapchat_id||"",expires_at:unix()+Number(td.expires_in||0)}));
+ await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='snapchat' AND status='active'").bind(String(parsed.u)).run();
+ await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"snapchat",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{})).run();
+ return new Response(null,{status:302,headers:clearCookies(new Headers({location:backOrigin+"/app?view=connections&snapchat=connected","cache-control":"no-store"}))});
+}
+
 async function stripeWebhook(req:Request,env:Env){
  if(!env.STRIPE_WEBHOOK_SECRET)return json({error:"webhook_not_configured"},503);
  const raw=await req.text(),header=req.headers.get("stripe-signature")||"";
@@ -635,7 +725,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
  if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
+ if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed,u);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"+cookieDomainAttr(u)});}
@@ -643,11 +733,13 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/api/connections/youtube/callback"&&req.method==="GET")return youtubeCallback(req,env,u);
  if(u.pathname==="/api/connections/meta/callback"&&req.method==="GET")return metaCallback(req,env,u);
  if(u.pathname==="/api/connections/linkedin/callback"&&req.method==="GET")return linkedinCallback(req,env,u);
+ if(u.pathname==="/api/connections/snapchat/callback"&&req.method==="GET")return snapchatCallback(req,env,u);
  const user=await userFor(req,env);
  if(u.pathname==="/api/connections/tiktok/start"&&req.method==="GET")return tiktokStart(req,env,u,user);
  if(u.pathname==="/api/connections/youtube/start"&&req.method==="GET")return youtubeStart(req,env,u,user);
  if(u.pathname==="/api/connections/meta/start"&&req.method==="GET")return metaStart(req,env,u,user);
  if(u.pathname==="/api/connections/linkedin/start"&&req.method==="GET")return linkedinStart(req,env,u,user);
+ if(u.pathname==="/api/connections/snapchat/start"&&req.method==="GET")return snapchatStart(req,env,u,user);
  if(u.pathname==="/api/connections/tiktok/accounts"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='tiktok' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
@@ -776,6 +868,37 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
   return json({ok:true,external_revocation:"confirmed"},200,allowed);
  }
+ if(u.pathname==="/api/connections/snapchat/accounts"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const rows=await env.DB.prepare("SELECT id,provider,provider_subject,scopes_json,metadata_json,token_ciphertext,status,last_sync_at,created_at FROM social_connections WHERE user_id=? AND provider='snapchat' AND status='active' ORDER BY created_at DESC").bind(user.id).all();
+  const accounts=[];
+  for(const r of (rows.results||[]) as any[]){
+   let metadata:any={};try{metadata=JSON.parse(r.metadata_json||"{}")}catch{metadata={}}
+   let statsError="";
+   if(snapchatConfigured(env)&&r.token_ciphertext){
+    try{
+     const parsed=JSON.parse(await decryptToken(env.SNAPCHAT_CLIENT_SECRET||"",String(r.token_ciphertext)));
+     if(parsed?.access_token){
+      const profile=await snapchatProfile(String(parsed.access_token));
+      metadata=profile;
+      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='snapchat'").bind(JSON.stringify(profile),r.id,user.id).run();
+     }
+    }catch(e){statsError=e instanceof Error?e.message:"Could not refresh Snapchat profile details.";}
+   }
+   accounts.push({id:r.id,name:metadata.name||r.provider_subject||"Snapchat account",snapchat_id:metadata.snapchat_id||"",picture_url:metadata.picture_url||"",stats_fetched_at:metadata.fetched_at||r.last_sync_at||null,stats_error:statsError||undefined,scopes:(()=>{try{return JSON.parse(r.scopes_json||"[]")}catch{return []}})(),status:r.status,created_at:r.created_at});
+  }
+  return json({configured:snapchatConfigured(env),accounts},200,allowed);
+ }
+ if(u.pathname.startsWith("/api/connections/snapchat/accounts/")&&req.method==="DELETE"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  const cid=decodeURIComponent(u.pathname.slice("/api/connections/snapchat/accounts/".length));
+  const row=await env.DB.prepare("SELECT id FROM social_connections WHERE id=? AND user_id=? AND provider='snapchat' AND status='active'").bind(cid,user.id).first<any>();
+  if(!row)return json({error:"not_found"},404,allowed);
+  // No documented Snapchat server revocation endpoint: clear the stored
+  // token locally and say so honestly; user can also revoke in Snapchat.
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=?").bind(cid,user.id).run();
+  return json({ok:true,external_revocation:"local_only",message:"Disconnected from Social Watch and the stored Snapchat token was deleted. You can also revoke Social Watch in Snapchat Settings."},200,allowed);
+ }
   if(u.pathname==="/api/intelligence/summary"&&req.method==="POST"){
    if(!user)return json({error:"unauthorized"},401,allowed);
    if(!env.OPENAI_API_KEY)return json({error:"openai_not_configured",message:"OpenAI is not configured on this Worker."},503,allowed);
@@ -804,7 +927,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env)}},200,allowed);
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env)}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
@@ -829,19 +952,21 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   let youtube:{configured:boolean,revoked:number}={configured:false,revoked:0};
   let meta:{configured:boolean,revoked:number}={configured:false,revoked:0};
   let linkedin:{configured:boolean,revoked:number}={configured:false,revoked:0};
+  let snapchat:{configured:boolean,revoked:number}={configured:false,revoked:0};
   try{
    pipedream=await pipedreamRevokeAllAccounts(env,user.id);
    tiktok=await tiktokRevokeAllConnections(env,user.id);
    youtube=await youtubeRevokeAllConnections(env,user.id);
    meta=await metaRevokeAllConnections(env,user.id);
    linkedin=await linkedinRevokeAllConnections(env,user.id);
+   snapchat=await snapchatRevokeAllConnections(env,user.id);
   }catch(e){return json({error:"external_revocation_failed",message:(e instanceof Error?e.message:"Could not revoke external connections. Local permissions were not changed.")+" If another provider was already revoked, that provider's remote revocation may have completed; retry to finish remaining connections."},502,allowed)}
   const results=await env.DB.batch([
    env.DB.prepare("UPDATE consent_grants SET status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE (grantor_user_id=? OR grantee_user_id=?) AND status!='revoked'").bind(user.id,user.id),
    env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND status!='revoked'").bind(user.id),
    env.DB.prepare("UPDATE workspace_members SET consent_status='revoked',revoked_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE user_id=? AND role='member' AND consent_status!='revoked'").bind(user.id)
   ]);
-  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked,youtube_accounts:youtube.revoked,meta_accounts:meta.revoked,linkedin_accounts:linkedin.revoked},message:"External Pipedream, TikTok, YouTube, Meta, and LinkedIn authorizations were revoked, followed by Social Watch sharing grants and local connection records."},200,allowed);
+  return json({ok:true,revoked:{sharing_grants:results[0]?.meta?.changes||0,social_connections:results[1]?.meta?.changes||0,workspace_memberships:results[2]?.meta?.changes||0,pipedream_accounts:pipedream.revoked,tiktok_accounts:tiktok.revoked,youtube_accounts:youtube.revoked,meta_accounts:meta.revoked,linkedin_accounts:linkedin.revoked,snapchat_accounts:snapchat.revoked},message:"External Pipedream, TikTok, YouTube, Meta, and LinkedIn authorizations were revoked and Snapchat tokens were deleted locally, followed by Social Watch sharing grants and local connection records."},200,allowed);
  }
  if(u.pathname==="/api/privacy/account"&&req.method==="DELETE"){
   if(!user)return json({error:"unauthorized"},401,allowed);
@@ -854,6 +979,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    await youtubeRevokeAllConnections(env,user.id);
    await metaRevokeAllConnections(env,user.id);
    await linkedinRevokeAllConnections(env,user.id);
+   await snapchatRevokeAllConnections(env,user.id);
    await pipedreamDeleteUser(env,user.id);
   }catch(e){return json({error:"external_account_deletion_failed",message:(e instanceof Error?e.message:"Could not revoke all external authorizations. Social Watch account data was not deleted.")+" Any provider revocations already confirmed may have completed; retry account deletion to finish cleanup."},502,allowed)}
   await env.DB.batch([

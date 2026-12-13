@@ -29,7 +29,17 @@
     // LINKEDIN_CLIENT_SECRET must be set as a Worker secret, never here:
     //   npx wrangler secret put LINKEDIN_CLIENT_SECRET --config worker/wrangler.jsonc
     "LINKEDIN_CLIENT_ID": "865q97ou1kbyui",
-    "LINKEDIN_SCOPES": "openid profile email"
+    "LINKEDIN_SCOPES": "openid profile email",
+    // Free direct Snapchat Login Kit OAuth2 (identity only: display name,
+    // external ID, Bitmoji avatar). Create the app at kit.snapchat.com,
+    // enable Login Kit, redirect URI
+    // https://www.socialwatch.net/api/connections/snapchat/callback.
+    // Staging Client ID works for listed testers; Production Client ID
+    // needs Snap app review/approval. Client IDs are not secret.
+    // SNAPCHAT_CLIENT_SECRET must be set as a Worker secret, never here:
+    //   npx wrangler secret put SNAPCHAT_CLIENT_SECRET --config worker/wrangler.jsonc
+    "SNAPCHAT_CLIENT_ID": "",
+    "SNAPCHAT_SCOPES": "https://auth.snapchat.com/oauth2/api/user.display_name https://auth.snapchat.com/oauth2/api/user.external_id https://auth.snapchat.com/oauth2/api/user.bitmoji.avatar"
   },
   "d1_databases": [
     {

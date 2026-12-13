@@ -28,7 +28,7 @@
     // linkedin.com/developers (client IDs are not secret).
     // LINKEDIN_CLIENT_SECRET must be set as a Worker secret, never here:
     //   npx wrangler secret put LINKEDIN_CLIENT_SECRET --config worker/wrangler.jsonc
-    "LINKEDIN_CLIENT_ID": "",
+    "LINKEDIN_CLIENT_ID": "865q97ou1kbyui",
     "LINKEDIN_SCOPES": "openid profile email"
   },
   "d1_databases": [

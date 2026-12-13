@@ -24,7 +24,7 @@
 <button data-view="footprint"><span class="ico">⌕</span>Public Footprint</button> <button data-view="dating"><span class="ico">♡</span>Dating Exports</button>
 <button data-view="alerts"><span class="ico">♧</span>Alerts</button>
 <button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
-<button data-view="billing"><span class="ico">▤</span>Free & Premium</button>
+<button data-view="billing"><span class="ico">★</span>Premium</button>
 </nav>
 <div class="sidefoot"><div class="eyebrow">Built around trust</div><p>Every shared connection must be authorized by its account owner. Access can be reviewed and revoked.</p><button class="btn" style="width:100%" data-go="privacy">Review privacy</button><p style="margin:12px 0 0"><a href="/" style="color:#75dce8">Public website</a> · <a href="/investigations" style="color:#75dce8">Investigations</a> · <a href="/guide" style="color:#75dce8">Practical guide</a></p></div>
 </aside>
@@ -33,6 +33,7 @@
 <section class="view active" id="overview">
 <div class="welcome"><div><h2>Welcome to Social Watch</h2><p>Relationship transparency built on permission: both partners connect willingly, review red-flag activity together, and compare photos locally.</p></div><button class="btn primary" data-go="connections">Explore connections&nbsp; →</button></div>
 <div class="notice"><span>ⓘ</span><div><b>Your accounts, your permission.</b> YouTube and LinkedIn connections are live. TikTok is in provider review; Facebook / Instagram (Meta) is not configured yet. Other platforms are testing-only through Pipedream Connect. Each partner connects only their own accounts — never anyone else's password.</div></div>
+<div class="notice" style="border-color:#6b5735"><span>★</span><div><b>Social Watch Premium — $9.99/month, 3-day free trial.</b> Unlimited reminders and records plus Premium report export. Free tools stay free. <button class="btn" data-go="billing" type="button" style="margin-left:8px">See Premium →</button></div></div>
 <div class="grid">
 <div class="card stat"><div class="label">Connected accounts</div><div class="value" id="statConnections">0</div><div class="hint" id="statConnectionsHint">Sign in to view</div></div>
 <div class="card stat"><div class="label">Shared consent grants</div><div class="value">0</div><div class="hint">Consent is always explicit</div></div>
@@ -701,10 +702,10 @@ file.addEventListener("change",function(){
    var d=await r.json();state=d;
    var sub=d.subscription||{};
    statusEl.textContent=d.premium?("You are on Premium ("+(sub.status||"active")+")"+(sub.current_period_end?(" · current period ends "+new Date(sub.current_period_end).toLocaleDateString()):"")+((sub.status==="trialing"&&sub.trial_end)?(" · trial ends "+new Date(sub.trial_end).toLocaleDateString()):""))
-     :("You are on the Free plan · reminders "+(d.usage?d.usage.reminders:0)+"/"+(d.limits?d.limits.reminders:5)+(d.billing_enabled?"":" · Checkout opening soon — finishing Stripe setup."));
+     :("You are on the Free plan · reminders "+(d.usage?d.usage.reminders:0)+"/"+(d.limits?d.limits.reminders:5)+(d.billing_enabled?"":" · Checkout is temporarily unavailable."));
    up.style.display=d.premium?"none":"";
    up.disabled=!d.billing_enabled;
-   if(!d.billing_enabled&&!d.premium)msg.textContent="Checkout opening soon — finishing Stripe setup. No card is collected until checkout is enabled.";
+   if(!d.billing_enabled&&!d.premium)msg.textContent="Checkout is temporarily unavailable. No card is collected until checkout is enabled.";
    portal.style.display=(sub.has_billing_customer)?"":"none";
    report.style.display=d.premium?"":"none";
   }catch(e){statusEl.textContent="Could not load plan status right now.";}
@@ -714,7 +715,7 @@ file.addEventListener("change",function(){
   try{var r=await fetch("/api/billing/checkout",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:"{}"});
    var d=await r.json().catch(function(){return{}});
    if(r.ok&&d.url){location.href=d.url;return;}
-   msg.textContent=d.message||"Checkout opening soon — finishing Stripe setup.";up.disabled=false;
+   msg.textContent=d.message||"Checkout is temporarily unavailable.";up.disabled=false;
   }catch(e){msg.textContent="Checkout is unavailable right now. Please try again later.";up.disabled=false;}
  });
  portal.addEventListener("click",async function(){

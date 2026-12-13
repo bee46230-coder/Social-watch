@@ -22,6 +22,7 @@
 <button data-view="connections"><span class="ico">◎</span>Connections</button>
 <button data-view="photo"><span class="ico">▣</span>Photo Compare</button>
 <button data-view="footprint"><span class="ico">⌕</span>Public Footprint</button> <button data-view="dating"><span class="ico">♡</span>Dating Exports</button>
+<button data-view="compatibility"><span class="ico">⚭</span>Compatibility</button>
 <button data-view="alerts"><span class="ico">♧</span>Alerts</button>
 <button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
 <button data-view="billing"><span class="ico">★</span>Premium</button>
@@ -109,6 +110,32 @@
 <div id="datingResults" aria-live="polite" style="margin-top:16px"><p class="subtle">No export loaded yet. Extract the ZIP first, then choose its JSON file (for Tinder, usually data.json).</p></div>
 </div>
 </section>
+
+<section class="view" id="compatibility">
+<div class="welcome"><div><h2>Relationship Compatibility</h2><p>Explore how age and life stage, mindset, and background experiences may shape your strengths and struggles as a couple — and where a good conversation can prevent friction.</p></div></div>
+<div class="notice"><span>ⓘ</span><div><b>A conversation starter, not a diagnosis.</b> This reflective quiz is not scientific, medical, or psychological advice, and it cannot predict whether a relationship will succeed. Age, background, culture, or past experience do not determine who someone is or how a couple will do. Answers stay in this browser only — nothing is uploaded. Skip anything you do not want to answer.</div></div>
+<div class="card" style="margin-bottom:14px">
+<div class="formrow" role="tablist" aria-label="Compatibility mode">
+<button class="btn primary" id="compatModeSolo" type="button">Solo reflection</button>
+<button class="btn" id="compatModePair" type="button">Compare two partners</button>
+</div>
+<p class="subtle" style="line-height:1.6;margin:12px 0 0" id="compatModeHelp">Solo: answer for yourself and get your relationship strengths, watch-outs, and questions to bring to a partner.</p>
+<label style="display:flex;gap:10px;align-items:flex-start;margin:14px 0 0;font-size:12px;line-height:1.55;color:#c1cee0"><input type="checkbox" id="compatConsent" style="margin-top:3px"> <span id="compatConsentText">I am answering for myself, honestly and voluntarily.</span></label>
+</div>
+<div id="compatForms"></div>
+<div class="card" style="margin-top:14px">
+<div class="formrow">
+<button class="btn primary" id="compatRun" type="button">See our strengths &amp; struggles</button>
+<button class="btn" id="compatSave" type="button">Save in this browser</button>
+<button class="btn" id="compatDelete" type="button">Delete saved answers</button>
+<button class="btn" id="compatExport" type="button">Export JSON</button>
+<button class="btn" id="compatCopy" type="button">Copy shareable summary</button>
+</div>
+<p class="subtle" id="compatMsg" role="status" style="margin:12px 0 0;line-height:1.6"></p>
+<div id="compatResults" aria-live="polite" style="margin-top:16px"><p class="subtle">Answer the questions above, then tap “See our strengths &amp; struggles.”</p></div>
+</div>
+</section>
+
 <section class="view" id="alerts"><h2 class="sectiontitle">Alerts & reminders</h2><p class="sectiondesc">Create personal reminders in your private workspace after signing in. They do not monitor social accounts or send notifications.</p><div class="card"><div class="formrow"><input class="field" id="alertTitle" maxlength="100" placeholder="Reminder title (e.g. Review shared consent)" style="flex:1 1 240px"><button class="btn primary" id="addAlert" type="button">Add reminder</button></div><div id="alertList" class="empty" style="margin-top:16px">Sign in to save personal reminders to your private workspace. Reminders do not monitor social accounts or send notifications.</div></div></section>
 <section class="view" id="privacy"><h2 class="sectiontitle">Consent & privacy center</h2><p class="sectiondesc">People stay in control of their accounts, information, and participation.</p><div class="grid"><div class="card half"><h3 style="font-size:14px;margin-top:0">Consent principles</h3><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Every connection must be authorized by that account's owner.</span></div><div class="feature"><span class="check">✓</span><span>Sharing scopes are specific, visible, and revocable.</span></div><div class="feature"><span class="check">✓</span><span>Connected accounts can be disconnected directly in Connections.</span></div><div class="feature"><span class="check">✓</span><span>Evidence uploads are not enabled; future records will show source and retention details.</span></div></div></div><div class="card half"><h3 style="font-size:14px;margin-top:0">Your controls</h3><div class="switchrow"><div><b>Account visibility</b><small>Sharing settings are managed per workspace.</small></div><span class="status">Private</span></div><div class="switchrow"><div><b>Data export</b><small>Download authorized records and account information.</small></div><a class="btn" href="/contact">Request by email</a></div><div class="switchrow"><div><b>Account deletion request</b><small>Request deletion of your account information.</small></div><a class="btn" href="/contact">Request by email</a></div></div></div></section>
 <section class="view" id="billing"><h2 class="sectiontitle">Free & Premium</h2><p class="sectiondesc">All basic tools are free. Premium removes record limits and adds report export. Consent, privacy, disconnect, account deletion, and basic account export are never behind a paywall.</p>
@@ -132,12 +159,12 @@
 <footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a> · <a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="color:#75dce8">Support</a></span></footer>
 </main></div><div id="authModal" style="display:none;position:fixed;inset:0;z-index:20;background:#020711dd;backdrop-filter:blur(8px);padding:18px;place-items:center"><div class="card" style="width:min(440px,100%);box-shadow:0 25px 90px #0009"><div class="eyebrow">Private account access</div><h2 style="margin:9px 0 7px">Sign in to Social Watch</h2><p class="subtle" style="line-height:1.6">We’ll email you a one-time code. No password needed. Never enter your social-media password here.</p><label for="authEmail" class="subtle">Email address</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="you@example.com" style="margin:7px 0 12px"><button id="sendCode" class="btn primary" style="width:100%">Send sign-in code</button><div id="codeStep" style="display:none;margin-top:14px"><label for="authCode" class="subtle">Six-digit code</label><input id="authCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:7px 0 12px"><button id="verifyCode" class="btn primary" style="width:100%">Verify and sign in</button></div><p id="authMessage" class="subtle" role="status" style="margin:12px 0 0"></p><button id="closeAuth" class="btn" style="width:100%;margin-top:14px">Close</button></div></div><div class="toast" id="toast" role="status"></div>
 <script>
-const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",dating:"Dating data exports",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
+const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",dating:"Dating data exports",compatibility:"Relationship Compatibility",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
 function showView(name){if(!titles[name])return;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===name));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.getElementById("pageTitle").textContent=titles[name];window.scrollTo({top:0,behavior:"smooth"});}
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{showView(b.dataset.view);}));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 if(location.hash==="#photo")showView("photo");
-if(location.hash==="#footprint")showView("footprint"); if(location.hash==="#dating")showView("dating");
+if(location.hash==="#footprint")showView("footprint"); if(location.hash==="#dating")showView("dating"); if(location.hash==="#compatibility")showView("compatibility");
 if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{}));}
 
 const API="/api";
@@ -795,5 +822,145 @@ file.addEventListener("change",function(){
  if(params.get("billing")==="cancel")msg.textContent="Checkout cancelled. You are still on the Free plan.";
  loadBilling();
 })();
+
+// Relationship Compatibility: reflective quiz, client-side only. Not a diagnosis or prediction.
+(function(){
+var dims=[
+{id:"communication",label:"Communication style",q:"When something bothers you, you usually…",opts:["Bring it up right away, directly","Bring it up soon, calmly","Wait for a good moment","Keep it in and hope it passes"],strength:"You name issues instead of letting them build up.",watch:"Unspoken issues can turn into distance or sudden blow-ups.",prompt:"What is a safe way for each of us to raise a hard topic within 24 hours?"},
+{id:"conflict",label:"Conflict approach",q:"During an argument, you tend to…",opts:["Stay and work it through now","Take a short break, then return","Go quiet until it cools down","Raise your voice / get heated"],strength:"You can stay engaged without shutting down.",watch:"Heated or withdrawn conflict can leave repairs unfinished.",prompt:"What pause signal can we use, and when do we promise to come back to it?"},
+{id:"trust",label:"Trust & transparency",q:"Transparency in a relationship means…",opts:["Openly sharing accounts/activity by agreement","Sharing the important things, keeping some privacy","Trust without checking; privacy is separate","My phone/accounts are fully private, no exceptions"],strength:"You value openness that both partners agree to.",watch:"Different privacy expectations are a common source of suspicion.",prompt:"What exactly are we each willing to share, and what stays private — by mutual agreement?"},
+{id:"digital",label:"Digital boundaries",q:"Messaging / following people online…",opts:["Fine if it is open and agreed","Fine within clear boundaries we set","Makes me uneasy; I prefer tight limits","Not okay with the opposite sex / exes at all"],strength:"You can set clear, mutual digital boundaries.",watch:"Unclear online boundaries create avoidable red-flag moments.",prompt:"What are our rules for exes, DMs, following, and late-night messaging?"},
+{id:"independence",label:"Independence vs togetherness",q:"Ideal time together looks like…",opts:["Most free time together","A balance of together and apart","Plenty of solo/friend time","Mostly independent lives"],strength:"You can balance closeness with individual lives.",watch:"Mismatched togetherness needs can feel like rejection or pressure.",prompt:"How much solo, friend, and couple time does each of us actually need each week?"},
+{id:"future",label:"Future goals",q:"Your next 2–3 years are mainly about…",opts:["Building a home/family together","Career and stability first","Exploring / figuring it out","Keeping options open, no big plans"],strength:"You are thinking about a shared direction.",watch:"Different timelines (home, kids, career, moving) need explicit talk.",prompt:"Where do we each want to be in 2–3 years, and what is non-negotiable?"},
+{id:"stress",label:"Stress coping",q:"When life gets stressful, you…",opts:["Lean on my partner and talk it out","Problem-solve, then relax together","Need space/alone time to reset","Shut down or get irritable"],strength:"Stress can bring you closer instead of apart.",watch:"Stress styles that clash can make hard weeks feel lonely.",prompt:"When one of us is stressed, what helps — talk, space, help with tasks, or distraction?"},
+{id:"values",label:"Values & money",q:"Money and lifestyle, you lean toward…",opts:["Save and plan carefully","Balanced: save some, enjoy some","Spend on experiences now","Money is a frequent stress/conflict"],strength:"Shared money habits reduce everyday friction.",watch:"Money values quietly drive many couple arguments.",prompt:"What are our rules for spending, saving, debt, and big purchases?"},
+{id:"affection",label:"Affection & quality time",q:"You feel most loved when your partner…",opts:["Spends focused time with me","Says it / reassures me","Shows it with actions and help","Physical affection and closeness"],strength:"Knowing each other's love language prevents missed signals.",watch:"Giving love in your style may not land in theirs.",prompt:"What specific things make each of us feel chosen and appreciated?"},
+{id:"background",label:"Background & upbringing norms",q:"Growing up, feelings/conflict at home were…",opts:["Talked about openly","Handled calmly but privately","Avoided / swept under the rug","Loud, tense, or unpredictable"],strength:"Your early experience taught you useful repair skills.",watch:"Old home patterns can replay under stress — awareness helps.",prompt:"What did each of us learn at home about conflict, affection, and privacy that we want to keep or change?"},
+{id:"faith",label:"Culture / faith importance",q:"Culture or faith in daily life is…",opts:["Central — shapes our choices","Important, with flexibility","Personal/private, not shared rules","Not a factor for me"],strength:"Shared meaning can anchor a couple.",watch:"Different importance levels need respect, not pressure.",prompt:"Which traditions, holidays, or beliefs matter to each of us, and how do we honor both?"},
+{id:"lifestyle",label:"Schedule & lifestyle",q:"Your daily life rhythm is…",opts:["Steady routine, similar hours","Busy but predictable","Shift work / irregular hours","Chaotic or frequently changing"],strength:"Compatible rhythms make quality time easier.",watch:"Opposite schedules can starve connection if not planned.",prompt:"Where in our actual week do we protect time for each other?"}
+];
+var contexts=[
+{id:"age",label:"Age range (optional)",opts:["","18–24","25–34","35–44","45–54","55+","Prefer not to say"]},
+{id:"stage",label:"Life stage (optional)",opts:["","Dating / getting to know each other","Committed, living apart","Living together","Married / long-term partners","Parenting together","Rebuilding after a breach of trust"]},
+{id:"experience",label:"Past relationship experience (optional)",opts:["","Mostly positive experiences","Mixed — learned hard lessons","Past betrayal / trust issues to work through","Limited relationship experience","Prefer not to say"]}
+];
+var mode="solo", lastResult=null;
+function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function personForm(n,title){
+ var h='<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px;font-size:15px">'+title+'</h3>';
+ h+='<div class="formrow"><input class="field" id="compatName'+n+'" maxlength="40" placeholder="Name or nickname (optional)" style="flex:1 1 200px">';
+ contexts.forEach(function(c){h+='<select class="field" id="compatCtx'+n+'_'+c.id+'" aria-label="'+esc(c.label)+'" style="flex:1 1 200px"><option value="">'+esc(c.label)+'</option>'+c.opts.slice(1).map(function(o){return '<option>'+esc(o)+'</option>';}).join("")+'</select>';});
+ h+='</div>';
+ dims.forEach(function(d,i){
+  h+='<fieldset style="border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:14px 0 0"><legend style="font-size:13px;font-weight:700;padding:0">'+(i+1)+'. '+esc(d.label)+'</legend><p class="subtle" style="margin:6px 0 10px">'+esc(d.q)+'</p>';
+  d.opts.forEach(function(o,v){h+='<label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;margin:7px 0;color:#c1cee0"><input type="radio" name="compat'+n+'_'+d.id+'" value="'+v+'" style="margin-top:3px"> <span>'+esc(o)+'</span></label>';});
+  h+='<label style="display:flex;gap:9px;align-items:flex-start;font-size:12px;margin:7px 0;color:#8fa3bb"><input type="radio" name="compat'+n+'_'+d.id+'" value="" style="margin-top:3px"> <span>Skip / prefer not to answer</span></label></fieldset>';
+ });
+ return h+'</div>';
+}
+function renderForms(){
+ document.getElementById("compatForms").innerHTML = mode==="solo" ? personForm(1,"Your answers") : personForm(1,"Partner 1")+personForm(2,"Partner 2");
+ document.getElementById("compatModeSolo").className="btn"+(mode==="solo"?" primary":"");
+ document.getElementById("compatModePair").className="btn"+(mode==="pair"?" primary":"");
+ document.getElementById("compatModeHelp").textContent = mode==="solo" ? "Solo: answer for yourself and get your relationship strengths, watch-outs, and questions to bring to a partner." : "Compare: each partner answers for themselves, with consent. Do not answer for someone else or use this to label them.";
+ document.getElementById("compatConsentText").textContent = mode==="solo" ? "I am answering for myself, honestly and voluntarily." : "Both partners agreed to answer for themselves and compare results together.";
+}
+function readPerson(n){
+ var p={name:(document.getElementById("compatName"+n)||{}).value||"",context:{},answers:{}};
+ contexts.forEach(function(c){var el=document.getElementById("compatCtx"+n+"_"+c.id);p.context[c.id]=el?el.value:"";});
+ dims.forEach(function(d){var el=document.querySelector('input[name="compat'+n+'_'+d.id+'"]:checked');p.answers[d.id]=(el&&el.value!=="")?Number(el.value):null;});
+ return p;
+}
+function fillPerson(n,p){
+ if(!p)return; var nm=document.getElementById("compatName"+n); if(nm)nm.value=p.name||"";
+ contexts.forEach(function(c){var el=document.getElementById("compatCtx"+n+"_"+c.id);if(el)el.value=(p.context||{})[c.id]||"";});
+ dims.forEach(function(d){var v=(p.answers||{})[d.id];var el=document.querySelector('input[name="compat'+n+'_'+d.id+'"][value="'+(v===null||v===undefined?"":v)+'"]');if(el)el.checked=true;});
+}
+function contextNotes(p1,p2){
+ var notes=[];
+ function ageNote(p){if(p.context.age&&p.context.age!=="Prefer not to say")notes.push("Age range "+p.context.age+" can come with different life priorities, but age itself does not determine maturity, honesty, or compatibility — what matters is the expectations each person actually holds.");}
+ ageNote(p1); if(p2&&p2.context.age&&p2.context.age!==p1.context.age)ageNote(p2);
+ if(p1.context.stage)notes.push("Life stage (“"+p1.context.stage+"”) shapes what support looks like right now — revisit these answers when life changes.");
+ if(p1.context.experience&&p1.context.experience.indexOf("betrayal")>-1)notes.push("Past betrayal can make transparency feel urgent. Agree on specific, time-bound sharing that rebuilds trust without turning into permanent surveillance.");
+ if(p2&&p2.context.experience&&p2.context.experience.indexOf("betrayal")>-1)notes.push("A partner carrying past betrayal may need more reassurance at first — name what helps, and review it together.");
+ return notes;
+}
+function digitalAgreement(a,b){
+ var v=b?Math.max(a.answers.digital??1,b.answers.digital??1):(a.answers.digital??1);
+ var t=b?Math.max(a.answers.trust??1,b.answers.trust??1):(a.answers.trust??1);
+ var lines=["No passwords or sign-in codes shared — ever. Transparency is by agreement, not access.","Either partner can disconnect shared accounts or end the agreement at any time."];
+ if(v<=1)lines.push("Online friendships and DMs are okay within the openness you agreed; flag anything that feels flirty or secretive early.");
+ if(v===2)lines.push("Set explicit rules for exes, DMs, following, and late-night messaging, and review them monthly.");
+ if(v>=3)lines.push("One of you wants tight digital limits: write down exactly what that means, check it is mutual and freely agreed, and revisit it — limits imposed under pressure breed secrecy.");
+ if(t<=1)lines.push("Consider willingly connecting accounts in Social Watch so both of you see the same information.");
+ if(t>=3)lines.push("Privacy matters strongly here: agree what reassurance looks like without account access (e.g. openness about plans, no hidden second accounts).");
+ return lines;
+}
+function analyze(){
+ var msg=document.getElementById("compatMsg"),out=document.getElementById("compatResults");
+ if(!document.getElementById("compatConsent").checked){msg.textContent="Please tick the consent confirmation first.";return;}
+ var p1=readPerson(1),p2=mode==="pair"?readPerson(2):null;
+ var answered=dims.filter(function(d){return p1.answers[d.id]!==null&&(!p2||p2.answers[d.id]!==null);});
+ if(answered.length<6){msg.textContent="Answer at least 6 questions"+(p2?" (both partners)":"")+" so the reflection means something. You can still skip sensitive ones.";return;}
+ msg.textContent="";
+ var strengths=[],friction=[],prompts=[],score=null;
+ if(p2){
+  var total=0;
+  answered.forEach(function(d){var diff=Math.abs(p1.answers[d.id]-p2.answers[d.id]);total+=1-diff/3;
+   if(diff===0)strengths.push("<b>"+esc(d.label)+":</b> aligned — "+esc(d.strength));
+   else if(diff>=2){friction.push("<b>"+esc(d.label)+":</b> different defaults. "+esc(d.watch));prompts.push(d.prompt);}
+   else prompts.push(d.prompt);
+  });
+  score=Math.round(total/answered.length*100);
+ }else{
+  answered.forEach(function(d){var v=p1.answers[d.id];
+   if(v<=1)strengths.push("<b>"+esc(d.label)+":</b> "+esc(d.strength));
+   if(v>=2){friction.push("<b>"+esc(d.label)+":</b> "+esc(d.watch));prompts.push(d.prompt);}
+  });
+ }
+ if(!strengths.length)strengths.push("You showed up and answered honestly — that willingness is itself a strength to build on.");
+ if(!friction.length)friction.push("No major friction flags in these answers. Keep checking in; people and life stages change.");
+ prompts=prompts.slice(0,6);
+ var notes=contextNotes(p1,p2),agree=digitalAgreement(p1,p2);
+ var title=p2?("Alignment: "+score+"% — a conversation starter, not a grade"):"Your relationship profile";
+ var summary=(p2?("Social Watch Compatibility: "+score+"% alignment (conversation starter, not a prediction). "):"Social Watch Compatibility reflection. ")+"Strengths: "+strengths.map(function(s){return s.replace(/<[^>]+>/g,"");}).slice(0,3).join(" ")+" Talk about: "+prompts.slice(0,3).join(" ");
+ lastResult={mode:mode,score:score,partner1:p1,partner2:p2,strengths:strengths,friction:friction,prompts:prompts,contextNotes:notes,digitalAgreement:agree,summary:summary,createdAt:new Date().toISOString(),caveat:"Reflective conversation starter only; not scientific, diagnostic, or predictive."};
+ function list(items){return "<ul style='line-height:1.7;font-size:13px;color:#c1cee0;margin:8px 0;padding-left:20px'>"+items.map(function(i){return "<li>"+i+"</li>";}).join("")+"</ul>";}
+ out.innerHTML="<div class='notice'><span>♡</span><div><b>"+esc(title)+"</b><br>Based on "+answered.length+" answered areas. Differences are not deal-breakers — unnamed differences are what cause trouble.</div></div>"
+  +"<h3 style='font-size:15px'>Strengths</h3>"+list(strengths)
+  +"<h3 style='font-size:15px'>Likely friction areas</h3>"+list(friction)
+  +(notes.length?"<h3 style='font-size:15px'>Age, life stage &amp; background — in context</h3>"+list(notes.map(esc)):"")
+  +"<h3 style='font-size:15px'>Conversation prompts</h3>"+list(prompts.map(esc))
+  +"<h3 style='font-size:15px'>Suggested digital-boundaries agreement</h3>"+list(agree.map(esc))
+  +"<p class='subtle' style='line-height:1.6'>If conflict feels unsafe, controlling, or frightening, this quiz is not the right tool — consider a trusted person, counselor, or local support service.</p>";
+ out.scrollIntoView({behavior:"smooth",block:"start"});
+}
+document.getElementById("compatModeSolo").addEventListener("click",function(){mode="solo";renderForms();});
+document.getElementById("compatModePair").addEventListener("click",function(){mode="pair";renderForms();});
+document.getElementById("compatRun").addEventListener("click",analyze);
+document.getElementById("compatSave").addEventListener("click",function(){
+ var data={mode:mode,partner1:readPerson(1),partner2:mode==="pair"?readPerson(2):null,result:lastResult};
+ localStorage.setItem("sw_compatibility",JSON.stringify(data));
+ document.getElementById("compatMsg").textContent="Saved in this browser only. Delete it any time with “Delete saved answers.”";
+});
+document.getElementById("compatDelete").addEventListener("click",function(){localStorage.removeItem("sw_compatibility");lastResult=null;document.getElementById("compatMsg").textContent="Saved compatibility answers deleted from this browser.";});
+document.getElementById("compatExport").addEventListener("click",function(){
+ var data=lastResult||{mode:mode,partner1:readPerson(1),partner2:mode==="pair"?readPerson(2):null};
+ var blob=new Blob([JSON.stringify(data,null,2)],{type:"application/json"});var a=document.createElement("a");
+ a.href=URL.createObjectURL(blob);a.download="social-watch-compatibility.json";a.click();URL.revokeObjectURL(a.href);
+});
+document.getElementById("compatCopy").addEventListener("click",function(){
+ if(!lastResult){document.getElementById("compatMsg").textContent="Run the quiz first, then copy the summary.";return;}
+ var text=lastResult.summary+" Try it: https://www.socialwatch.net/compatibility";
+ if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){document.getElementById("compatMsg").textContent="Summary copied — share it only with people both partners are comfortable with.";});}
+ else{document.getElementById("compatMsg").textContent=text;}
+});
+renderForms();
+try{var saved=JSON.parse(localStorage.getItem("sw_compatibility")||"null");
+ if(saved){mode=saved.mode==="pair"?"pair":"solo";renderForms();fillPerson(1,saved.partner1);if(mode==="pair")fillPerson(2,saved.partner2);
+ document.getElementById("compatMsg").textContent="Loaded answers saved in this browser. Re-run to refresh your results.";}
+}catch(e){}
+})();
+
 </script>
 </body></html>

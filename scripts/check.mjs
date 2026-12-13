@@ -23,7 +23,8 @@ const routeFile = {
   "/terms": "terms.html", "/contact": "contact.html",
   "/tiktok-ads": "tiktok-ads.html", "/investigations": "investigations.html",
   "/photo-compare": "photo-compare.html", "/public-footprint": "public-footprint.html",
-  "/dating-export": "dating-export.html",
+  "/dating-export": "dating-export.html", "/compatibility": "compatibility.html",
+  "/advisor": "advisor.html",
   "/guides": "guides.html",
   "/guides/rebuild-trust-after-social-media-secrecy": "guide-rebuild-trust-after-social-media-secrecy.html",
   "/guides/social-media-boundaries-checklist-couples": "guide-social-media-boundaries-checklist-couples.html",
@@ -87,6 +88,8 @@ for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connection
                       "no reverse phone/name database", "duckduckgo.com", "site:",
                       "sw_known_connections",
                       "datingConsent", "datingFile", "Dating data export import",
+                      "advisorSend", "/advisor", "Ask Social Watch",
+                      "cannot tell you whether someone is cheating",
                       "No official connect available", "facebook.com/search/people",
                       "facebook.com/search/top", "may redirect to your own profile"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);

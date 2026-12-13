@@ -24,6 +24,7 @@ const ROUTES = {
   "/public-footprint": ["public-footprint.html", "text/html; charset=utf-8"],
   "/dating-export": ["dating-export.html", "text/html; charset=utf-8"],
   "/compatibility": ["compatibility.html", "text/html; charset=utf-8"],
+  "/advisor": ["advisor.html", "text/html; charset=utf-8"],
   "/guides": ["guides.html", "text/html; charset=utf-8"],
   "/guides/rebuild-trust-after-social-media-secrecy": ["guide-rebuild-trust-after-social-media-secrecy.html", "text/html; charset=utf-8"],
   "/guides/social-media-boundaries-checklist-couples": ["guide-social-media-boundaries-checklist-couples.html", "text/html; charset=utf-8"],

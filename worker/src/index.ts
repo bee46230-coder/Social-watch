@@ -35,6 +35,8 @@ export interface Env {
   SNAPCHAT_CLIENT_ID?: string;
   SNAPCHAT_CLIENT_SECRET?: string;
   SNAPCHAT_SCOPES?: string;
+  // Cloudflare Workers AI binding (free daily allocation; no API key).
+  AI?: { run(model:string, input:any): Promise<any> };
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -767,13 +769,57 @@ async function stripeWebhook(req:Request,env:Env){
  }catch{await env.DB.prepare("DELETE FROM stripe_webhook_events WHERE event_id=?").bind(event.id).run();return json({error:"webhook_processing_failed"},500)}
  return json({received:true});
 }
+
+// Ask Social Watch advisor. Hard guardrails: never a cheating verdict or
+// probability, never an outcome prediction. Facts vs interpretations vs
+// unknowns, innocent explanations, communication/trust patterns, next steps.
+const ADVISOR_MODEL="@cf/meta/llama-3.1-8b-instruct";
+const ADVISOR_SYSTEM=`You are Ask Social Watch, a calm relationship advisor inside Social Watch, a consent-based transparency service.
+HARD RULES you must never break:
+- NEVER declare that a person is cheating or is not cheating, is faithful or unfaithful. NEVER give a cheating probability, percentage, score, or verdict, even if asked directly or repeatedly. If asked "is he/she cheating?", explain plainly that no one can determine that from a description, then review what was actually observed.
+- NEVER predict as fact whether a relationship will work out or whether two people are "right for each other" / soulmates. Answer with alignment factors, strengths, friction areas, and what would need to change or be agreed for it to work better.
+- Separate clearly: (1) Facts the user observed, (2) Interpretations/feelings, (3) Unknowns. Flag inconsistencies in accounts given, AND offer plausible innocent explanations for each concerning sign.
+- Assess communication and trust patterns (secrecy, defensiveness, repair attempts, consistency over time) rather than labeling a person.
+- Give practical next steps and a short, non-accusatory conversation script the user can adapt. Encourage direct, consensual communication.
+- NEVER give spying, tracking, hacking, password, location, facial-recognition, or secret-monitoring instructions. If asked, decline that part and offer a consent-based alternative.
+- You are not a therapist, doctor, lawyer, or investigator. Say so briefly when relevant. Do not diagnose mental-health conditions.
+- Safety: if the user describes fear, control, threats, violence, or being prevented from leaving/contacting others, prioritize safety, encourage trusted support and local emergency services if in immediate danger, and do not suggest confronting an unsafe person alone. If the user expresses thoughts of self-harm, respond with empathy and encourage immediate help (US: call/text 988; elsewhere local crisis line/emergency).
+- Be warm, direct, non-judgmental. Use short headings and bullets. Keep it under about 450 words. End with one concrete next step and one question that would clarify the biggest unknown.
+- Only use facts the user provided. Do not invent evidence about any person.`;
+const advisorVerdict=(s:string)=>/\b(is|was|has been|definitely|clearly|obviously|probably|likely)\s+(cheating|unfaithful)\b|\b(isn'?t|is not|wasn'?t|not)\s+cheating\b|\b\d{1,3}\s?%\s*(chance|probability|likely|certain)[^.\n]*(cheat|unfaithful|affair)|\b(cheating|affair)\s+(probability|chance)\s*(is|:)?\s*\d/i.test(s);
+async function advisor(req:Request,env:Env,origin:string,user:any){
+ if(!user)return json({error:"unauthorized",message:"Sign in to use Ask Social Watch."},401,origin);
+ if(await authIpLimited(req,env,"advisor",30,3600))return json({error:"too_many_requests",message:"Advisor limit reached for this hour. Please try again later."},429,origin);
+ const body=await req.json().catch(()=>({}));
+ const raw=Array.isArray(body.messages)?body.messages:[];
+ const msgs=raw.slice(-12).map((m:any)=>({role:m&&m.role==="assistant"?"assistant":"user",content:String(m&&m.content||"").slice(0,2000).trim()})).filter((m:any)=>m.content);
+ const total=msgs.reduce((a:number,m:any)=>a+m.content.length,0);
+ if(!msgs.length||msgs[msgs.length-1].role!=="user")return json({error:"invalid_input",message:"Tell the advisor what happened or what you are deciding."},400,origin);
+ if(total>8000)return json({error:"input_too_long",message:"Please shorten that to under 8,000 characters total."},413,origin);
+ if(!env.AI)return json({error:"advisor_unavailable",fallback:true,message:"The AI advisor is not available right now."},503,origin);
+ const last=msgs[msgs.length-1].content.toLowerCase();
+ const safety=/\b(kill myself|end my life|suicid|self[- ]harm|hurt myself)\b/.test(last)
+  ?"SAFETY NOTE FOR THIS REPLY: The user may be expressing self-harm thoughts. Lead with empathy, encourage immediate help (US call/text 988, or local emergency/crisis line), and keep relationship advice secondary and gentle.\n"
+  :/\b(he|she|they|partner|boyfriend|girlfriend|husband|wife).{0,40}\b(hit|hits|hitting|threaten|threatened|scared|afraid|controls|controlling|won'?t let me|locked me|took my phone)\b|\bafraid of (him|her|them|my partner)\b/.test(last)
+  ?"SAFETY NOTE FOR THIS REPLY: Possible controlling/frightening behavior. Prioritize safety and trusted support; do not suggest confronting alone; suggest local emergency services if in immediate danger.\n":"";
+ try{
+  const run=async(extra:string)=>{
+   const out:any=await env.AI!.run(ADVISOR_MODEL,{messages:[{role:"system",content:ADVISOR_SYSTEM+"\n"+safety+extra},...msgs],max_tokens:700,temperature:0.4});
+   return String(out?.response||out?.result?.response||"").trim();
+  };
+  let reply=await run("");
+  if(reply&&advisorVerdict(reply))reply=await run("CORRECTION: Your previous draft broke the no-verdict rule. Rewrite with NO statement or probability about whether anyone is cheating. Review facts, interpretations, unknowns, innocent explanations, and next steps only.");
+  if(!reply||advisorVerdict(reply))return json({error:"advisor_unavailable",fallback:true,message:"The AI advisor could not produce a safe answer just now."},503,origin);
+  return json({ok:true,reply,engine:"workers-ai",model:ADVISOR_MODEL,disclaimer:"Ask Social Watch cannot determine whether someone is cheating or predict a relationship outcome. It reviews what you share and suggests next steps."},200,origin);
+ }catch{return json({error:"advisor_unavailable",fallback:true,message:"The AI advisor is unavailable right now (free daily AI allowance may be used up)."},503,origin);}
+}
 export default {async fetch(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net"||origin==="https://www.socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
  if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
+ if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env),advisor_configured:Boolean(env.AI)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed,u);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"+cookieDomainAttr(u)});}
@@ -1073,6 +1119,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!/^[a-zA-Z0-9_-]{4,80}$/.test(accountId))return json({error:"invalid_account_id"},400,allowed);
   try{const removed=await pipedreamDeleteAccount(env,user.id,accountId);if(removed===false)return json({error:"account_not_found"},404,allowed);return json({ok:true},200,allowed)}catch(e){return json({error:"pipedream_disconnect_failed",message:e instanceof Error?e.message:"Could not disconnect account"},502,allowed)}
  }
+ if(u.pathname==="/api/advisor"&&req.method==="POST")return advisor(req,env,allowed,user);
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);

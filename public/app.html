@@ -23,6 +23,7 @@
 <button data-view="photo"><span class="ico">▣</span>Photo Compare</button>
 <button data-view="footprint"><span class="ico">⌕</span>Public Footprint</button> <button data-view="dating"><span class="ico">♡</span>Dating Exports</button>
 <button data-view="compatibility"><span class="ico">⚭</span>Compatibility</button>
+<button data-view="advisor"><span class="ico">✦</span>Ask Social Watch</button>
 <button data-view="alerts"><span class="ico">♧</span>Alerts</button>
 <button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
 <button data-view="billing"><span class="ico">★</span>Premium</button>
@@ -136,6 +137,28 @@
 </div>
 </section>
 
+
+<section class="view" id="advisor">
+<div class="welcome"><div><h2>Ask Social Watch</h2><p>An interactive advisor that reviews the facts <b>you</b> share — what you observed, what it could mean, what is still unknown — and helps you decide what to do next.</p></div></div>
+<div class="notice"><span>ⓘ</span><div><b>What it will not do:</b> it cannot tell you whether someone is cheating, give a cheating probability, or predict whether you will work out. No advisor honestly can from a description. It <b>will</b> separate facts from interpretations, flag inconsistencies <i>and</i> innocent explanations, look at communication/trust patterns, and give you next steps and words for the conversation. It is not therapy, medical, legal, or investigative advice. If you feel unsafe or controlled, prioritize safety and trusted support; in immediate danger contact local emergency services. Thoughts of self-harm: in the US call/text <b>988</b>.</div></div>
+<div class="card">
+<div class="chiprow" aria-label="Starter prompts">
+<button class="chip" type="button" data-advisor-starter="I found something that worries me. Here is exactly what I observed, and what my partner said about it: ">I found X — what does it mean?</button>
+<button class="chip" type="button" data-advisor-starter="Are we right for each other? Here is how we communicate, handle conflict, and what we each want: ">Are we right for each other?</button>
+<button class="chip" type="button" data-advisor-starter="How do I bring this up without it becoming a fight? The situation is: ">How do I bring this up?</button>
+<button class="chip" type="button" data-advisor-starter="My partner's story changed. First they said one thing, then another. The details are: ">Their story changed</button>
+</div>
+<div id="advisorChat" aria-live="polite" style="display:grid;gap:12px;margin:18px 0"></div>
+<label class="subtle" for="advisorInput">Describe facts first: what you directly observed, what was said, how often, and what you have already tried. Avoid passwords or other people's private data.</label>
+<textarea id="advisorInput" class="field" rows="5" maxlength="2000" placeholder="Example: Twice this month my partner said they were working late, but a friend saw them at a bar. When I asked, they first said it was a work thing, then said they needed space. We have been together 2 years…" style="margin:8px 0 12px;resize:vertical"></textarea>
+<label style="display:flex;gap:10px;align-items:flex-start;font-size:12px;line-height:1.55;color:#c1cee0;margin-bottom:12px"><input type="checkbox" id="advisorUseCompat" style="margin-top:3px"> <span>Include my saved Compatibility answers from this browser as context (only if I saved them here).</span></label>
+<div class="formrow">
+<button class="btn primary" id="advisorSend" type="button">Ask advisor</button>
+<button class="btn" id="advisorClear" type="button">Clear chat</button>
+</div>
+<p class="subtle" id="advisorMsg" role="status" style="margin:12px 0 0;line-height:1.6">Sign in to use the AI advisor. Chat is kept in this tab only and is not stored by Social Watch; your message is sent to Cloudflare Workers AI to generate the reply. If the free AI allowance is used up, a built-in local advisor answers instead.</p>
+</div>
+</section>
 <section class="view" id="alerts"><h2 class="sectiontitle">Alerts & reminders</h2><p class="sectiondesc">Create personal reminders in your private workspace after signing in. They do not monitor social accounts or send notifications.</p><div class="card"><div class="formrow"><input class="field" id="alertTitle" maxlength="100" placeholder="Reminder title (e.g. Review shared consent)" style="flex:1 1 240px"><button class="btn primary" id="addAlert" type="button">Add reminder</button></div><div id="alertList" class="empty" style="margin-top:16px">Sign in to save personal reminders to your private workspace. Reminders do not monitor social accounts or send notifications.</div></div></section>
 <section class="view" id="privacy"><h2 class="sectiontitle">Consent & privacy center</h2><p class="sectiondesc">People stay in control of their accounts, information, and participation.</p><div class="grid"><div class="card half"><h3 style="font-size:14px;margin-top:0">Consent principles</h3><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Every connection must be authorized by that account's owner.</span></div><div class="feature"><span class="check">✓</span><span>Sharing scopes are specific, visible, and revocable.</span></div><div class="feature"><span class="check">✓</span><span>Connected accounts can be disconnected directly in Connections.</span></div><div class="feature"><span class="check">✓</span><span>Evidence uploads are not enabled; future records will show source and retention details.</span></div></div></div><div class="card half"><h3 style="font-size:14px;margin-top:0">Your controls</h3><div class="switchrow"><div><b>Account visibility</b><small>Sharing settings are managed per workspace.</small></div><span class="status">Private</span></div><div class="switchrow"><div><b>Data export</b><small>Download authorized records and account information.</small></div><a class="btn" href="/contact">Request by email</a></div><div class="switchrow"><div><b>Account deletion request</b><small>Request deletion of your account information.</small></div><a class="btn" href="/contact">Request by email</a></div></div></div></section>
 <section class="view" id="billing"><h2 class="sectiontitle">Free & Premium</h2><p class="sectiondesc">All basic tools are free. Premium removes record limits and adds report export. Consent, privacy, disconnect, account deletion, and basic account export are never behind a paywall.</p>
@@ -159,12 +182,12 @@
 <footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a> · <a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="color:#75dce8">Support</a></span></footer>
 </main></div><div id="authModal" style="display:none;position:fixed;inset:0;z-index:20;background:#020711dd;backdrop-filter:blur(8px);padding:18px;place-items:center"><div class="card" style="width:min(440px,100%);box-shadow:0 25px 90px #0009"><div class="eyebrow">Private account access</div><h2 style="margin:9px 0 7px">Sign in to Social Watch</h2><p class="subtle" style="line-height:1.6">We’ll email you a one-time code. No password needed. Never enter your social-media password here.</p><label for="authEmail" class="subtle">Email address</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="you@example.com" style="margin:7px 0 12px"><button id="sendCode" class="btn primary" style="width:100%">Send sign-in code</button><div id="codeStep" style="display:none;margin-top:14px"><label for="authCode" class="subtle">Six-digit code</label><input id="authCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:7px 0 12px"><button id="verifyCode" class="btn primary" style="width:100%">Verify and sign in</button></div><p id="authMessage" class="subtle" role="status" style="margin:12px 0 0"></p><button id="closeAuth" class="btn" style="width:100%;margin-top:14px">Close</button></div></div><div class="toast" id="toast" role="status"></div>
 <script>
-const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",dating:"Dating data exports",compatibility:"Relationship Compatibility",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
+const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",dating:"Dating data exports",compatibility:"Relationship Compatibility",advisor:"Ask Social Watch",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
 function showView(name){if(!titles[name])return;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===name));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.getElementById("pageTitle").textContent=titles[name];window.scrollTo({top:0,behavior:"smooth"});}
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{showView(b.dataset.view);}));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 if(location.hash==="#photo")showView("photo");
-if(location.hash==="#footprint")showView("footprint"); if(location.hash==="#dating")showView("dating"); if(location.hash==="#compatibility")showView("compatibility");
+if(location.hash==="#footprint")showView("footprint"); if(location.hash==="#dating")showView("dating"); if(location.hash==="#compatibility")showView("compatibility"); if(location.hash==="#advisor")showView("advisor");
 if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{}));}
 
 const API="/api";
@@ -1028,6 +1051,70 @@ try{var saved=JSON.parse(localStorage.getItem("sw_compatibility")||"null");
  if(saved){mode=saved.mode==="pair"?"pair":"solo";renderForms();fillPerson(1,saved.partner1);if(mode==="pair")fillPerson(2,saved.partner2);
  document.getElementById("compatMsg").textContent="Loaded answers saved in this browser. Re-run to refresh your results.";}
 }catch(e){}
+})();
+
+
+// Ask Social Watch advisor: Workers AI via /api/advisor, local fallback.
+// Guardrails: no cheating verdict/probability, no outcome prediction.
+(function(){
+ var chat=document.getElementById("advisorChat"),input=document.getElementById("advisorInput"),
+     send=document.getElementById("advisorSend"),msg=document.getElementById("advisorMsg"),
+     clearBtn=document.getElementById("advisorClear"),useCompat=document.getElementById("advisorUseCompat");
+ if(!chat||!input||!send)return;
+ var history=[];
+ function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");}
+ function bubble(role,text){
+  var d=document.createElement("div");
+  d.style.cssText="border:1px solid var(--line);border-radius:14px;padding:14px 16px;line-height:1.65;font-size:13px;white-space:pre-wrap;"+(role==="user"?"background:#17263a;margin-left:8%":"background:#0d1827;margin-right:4%");
+  d.innerHTML="<b style='display:block;margin-bottom:6px'>"+(role==="user"?"You":"Ask Social Watch")+"</b>"+esc(text);
+  chat.appendChild(d);d.scrollIntoView({behavior:"smooth",block:"nearest"});
+ }
+ document.querySelectorAll("[data-advisor-starter]").forEach(function(b){
+  b.addEventListener("click",function(){input.value=b.getAttribute("data-advisor-starter");input.focus();});
+ });
+ clearBtn.addEventListener("click",function(){history=[];chat.innerHTML="";msg.textContent="Chat cleared from this tab.";});
+ function localAdvisor(text){
+  var t=text.toLowerCase(),lines=[];
+  lines.push("I can't determine whether someone is cheating, and I won't guess a probability — no one honestly can from a description. Here is a structured way to look at what you shared:");
+  lines.push("\n1) Facts vs interpretations\n• Write only what you directly observed (dates, words said, actions) in one list.\n• Put meanings you assigned ('they must be hiding something') in a second list. The gap between the lists is where anxiety — and innocent explanations — live.");
+  var flags=[];
+  if(/story changed|changed (their|his|her) story|first said|then said|lied|lying|inconsistent/.test(t))flags.push("Changing explanations: inconsistency is a trust issue in itself, whatever the underlying reason. Innocent possibilities include embarrassment, conflict avoidance, or a surprise being planned — but a partner who keeps changing accounts owes you a straight, consistent one.");
+  if(/phone|password|deleted|hide|hiding|secret|private|locked/.test(t))flags.push("Phone secrecy: privacy is normal; a sudden change in secrecy plus defensiveness is a pattern worth discussing. Do not demand passwords or spy — agree together on what transparency looks like for both of you.");
+  if(/late|bar|friend saw|where were|alibi|work/.test(t))flags.push("Whereabouts gaps: one mismatch can be miscommunication. A repeated pattern of unexplained gaps is different — track dates and what was said, calmly and factually.");
+  if(/right for each other|work out|compatible|future|goals|kids|money|move/.test(t))flags.push("Compatibility: nobody can promise an outcome. What predicts a workable relationship is alignment on goals/values, repair after conflict, honesty under pressure, and both people willing to adjust. Use the Compatibility tool together and compare answers.");
+  if(/fight|argue|shout|silent|ignore|defensive|blame/.test(t))flags.push("Conflict pattern: how you fight matters more than whether you fight. Contempt, stonewalling, and blame erode trust; pausing, listening, and repairing rebuild it.");
+  if(!flags.length)flags.push("Look for patterns over time, not single moments: consistency between words and actions, willingness to answer reasonable questions, and repair after hurt are the strongest signals available to you.");
+  lines.push("\n2) Patterns to weigh\n• "+flags.join("\n• "));
+  lines.push("\n3) Innocent explanations to rule in or out\nFor each worrying sign, name at least one innocent explanation and what evidence would support it. If your partner's explanation is consistent, checkable in ordinary ways, and their behavior otherwise matches their words, weigh that too.");
+  lines.push("\n4) A conversation script\n\"I want to talk about something that's been worrying me, because I want us to be solid. On [date] I observed [fact]. When I asked, I heard [what was said]. I felt [feeling]. Help me understand what happened, and let's agree on what transparency looks like for both of us going forward.\"");
+  lines.push("\n5) Next step\nHave that conversation when you are both calm, listen to the full answer, and judge the pattern over the following weeks — consistency, openness, and repair. If you feel unsafe or controlled, prioritize safety and trusted support over confrontation.");
+  lines.push("\nOne clarifying question: what is the single most important fact you still don't know, and what would a straight answer to it look like?");
+  return lines.join("\n");
+ }
+ async function ask(){
+  var text=input.value.trim();
+  if(!text){msg.textContent="Tell the advisor what happened or what you are deciding first.";return;}
+  if(!signedInUser){msg.textContent="Sign in first — the advisor needs an account so it can't be abused. Your text stays in the box.";authOpen();return;}
+  var context="";
+  if(useCompat&&useCompat.checked){
+   try{var saved=localStorage.getItem("sw_compatibility");if(saved)context="\n\n[My saved Compatibility answers from this browser, for context: "+saved.slice(0,1500)+"]";}catch(e){}
+  }
+  bubble("user",text);history.push({role:"user",content:text+context});input.value="";
+  send.disabled=true;msg.textContent="Advisor is thinking…";
+  try{
+   var r=await fetch(API+"/advisor",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify({messages:history.slice(-12)})});
+   var d=await r.json().catch(function(){return{};});
+   if(r.ok&&d.reply){bubble("assistant",d.reply);history.push({role:"assistant",content:d.reply});msg.textContent=d.disclaimer||"";}
+   else if(r.status===401){msg.textContent="Please sign in, then ask again.";authOpen();}
+   else{var local=localAdvisor(text);bubble("assistant",local);history.push({role:"assistant",content:local});msg.textContent="AI advisor unavailable right now, so the built-in local advisor answered. Nothing was stored.";}
+  }catch(e){
+   var local2=localAdvisor(text);bubble("assistant",local2);history.push({role:"assistant",content:local2});
+   msg.textContent="Connection problem, so the built-in local advisor answered. Nothing was stored.";
+  }
+  send.disabled=false;
+ }
+ send.addEventListener("click",ask);
+ input.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))ask();});
 })();
 
 </script>

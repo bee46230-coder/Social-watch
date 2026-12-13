@@ -76,7 +76,10 @@ for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connection
                       "does not identify people or faces",
                       "fpConsent", "fpGo", "Public Footprint Check", "Known Connections",
                       "no reverse phone/name database", "duckduckgo.com", "site:",
-                      "sw_known_connections"]) {
+                      "sw_known_connections",
+                      "datingConsent", "datingFile", "Dating data export import",
+                      "No official connect available", "facebook.com/search/people",
+                      "facebook.com/search/top", "may redirect to your own profile"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
 }
 ok("inline scripts compile; connection UI present");

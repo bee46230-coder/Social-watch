@@ -156,3 +156,11 @@ These cannot truthfully be completed by an assistant without the account holder'
 7. LinkedIn basic sign-in — owner creates the free developer app + OpenID Connect product, sets keys, tests connect/disconnect. Deeper Community Management APIs still hold until the operator has a registered legal organization and verified organization Page.
 
 **Do not claim "officially integrated", "approved", or "monitoring" for any provider until the provider has granted the access, credentials are configured, integration tests pass, and the production UI accurately describes what is available.**
+
+## 9. Dating apps (Tinder, Bumble, Hinge, Match, OkCupid, Plenty of Fish)
+
+Checked 2026-12-13: none of these offer a public OAuth flow or developer/partner API for third-party access to user accounts, matches, or messages. Unofficial reverse-engineered APIs and session-token extraction exist but violate the platforms' terms and risk account bans; Social Watch must not use them, must not automate swiping/messaging, and must never ask for dating-app passwords or tokens.
+
+Legitimate route shipped instead: **own-data export import**. Each partner requests their own export from the app (e.g. Tinder Manage My Account → Download My Information; the ZIP may include profile, preferences, photos, messaging and swipe/match activity per Tinder Help) and may willingly share the JSON. Social Watch summarizes it client-side only (activity/message counts and date ranges, no message bodies, no upload or server storage).
+
+An official integration would require a written partnership/API agreement directly with Match Group (Tinder/Hinge/Match/OkCupid), Bumble Inc., or the relevant operator, including their app review, permitted scopes, data-handling terms, and user-consent flow. Until such an agreement exists, do not claim dating apps are "connected", "integrated", or "monitored".

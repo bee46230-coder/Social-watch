@@ -115,5 +115,16 @@ for (const file of ["index.html", "app.html"]) {
   if (!text.includes("buy.stripe.com/14AeV6aBcckSaqc8Od5os03")) fail(`public/${file} missing support link`);
 }
 ok("support link present");
+const appText = readFileSync(join(root, "public/app.html"), "utf8");
+for (const needle of ["premiumUpgrade", "premiumPortal", "premiumReport", "$9.99", "3-day"]) {
+  if (!appText.includes(needle)) fail(`public/app.html missing ${needle}`);
+}
+const workerText = readFileSync(join(root, "worker/src/index.ts"), "utf8");
+for (const needle of ["isPremium", "FREE_LIMITS", "/api/premium/report", "premium_required"]) {
+  if (!workerText.includes(needle)) fail(`worker missing ${needle}`);
+}
+const wrangler = readFileSync(join(root, "worker/wrangler.jsonc"), "utf8");
+if (!wrangler.includes("price_1UmJ596V7DohW13jfeZuzQU3")) fail("wrangler STRIPE_PRICE_ID is not the $9.99 price");
+ok("premium billing UI, entitlements, price present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");

@@ -40,6 +40,14 @@ const digest=async(s:string)=>hex(await crypto.subtle.digest("SHA-256",new TextE
 const cookie=(r:Request,n:string)=>r.headers.get("cookie")?.split(";").map(x=>x.trim()).find(x=>x.startsWith(n+"="))?.slice(n.length+1)||"";
 const id=()=>crypto.randomUUID();
 const unix=()=>Math.floor(Date.now()/1000);
+
+// Premium entitlements. Free limits are enforced server-side; consent,
+// privacy, disconnect, deletion, and basic account export are never gated.
+const FREE_LIMITS={reminders:5,observations:10,evidence:10,workspaces:1};
+const billingConfigured=(env:Env)=>env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET);
+async function getSubscription(env:Env,userId:string){return env.DB.prepare("SELECT status,trial_end,current_period_end,stripe_customer_id FROM subscriptions WHERE user_id=?").bind(userId).first<any>();}
+function isPremiumSub(sub:any){if(!sub)return false;if(sub.status!=="active"&&sub.status!=="trialing")return false;if(sub.current_period_end&&Date.parse(sub.current_period_end)<Date.now())return false;return true;}
+async function isPremium(env:Env,userId:string){return isPremiumSub(await getSubscription(env,userId));}
 const pipedreamEnv=(env:Env)=>env.PIPEDREAM_ENVIRONMENT==="production"?"production":"development";
 // Accept the legacy case-sensitive Cloudflare secret names without exposing their values.
 const tiktokClientKey=(env:Env)=>env.TIKTOK_CLIENT_KEY||env.Tik_tok_client_key||"";
@@ -903,6 +911,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!user)return json({error:"unauthorized"},401,allowed);
   const b=await req.json().catch(()=>({})),title=String(b.title||"").trim();
   if(!title||title.length>100)return json({error:"invalid_alert_title"},400,allowed);
+  if(!(await isPremium(env,user.id))){const c=await env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE user_id=?").bind(user.id).first<any>();if(Number(c?.n||0)>=FREE_LIMITS.reminders)return json({error:"premium_required",message:"Free plan includes "+FREE_LIMITS.reminders+" reminders. Upgrade to Premium for unlimited reminders.",limit:FREE_LIMITS.reminders,plan:"free"},402,allowed);}
   const aid=id(),rule=JSON.stringify({title,description:String(b.description||"").slice(0,500),kind:"manual"});await env.DB.prepare("INSERT INTO alerts(id,user_id,rule_json) VALUES(?,?,?)").bind(aid,user.id,rule).run();
   return json({id:aid,status:"active"},201,allowed);
  }
@@ -912,13 +921,36 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  }
  if(u.pathname==="/api/billing/subscription"&&req.method==="GET"){
   if(!user)return json({error:"unauthorized"},401,allowed);
-  const sub=await env.DB.prepare("SELECT status,trial_end,current_period_end FROM subscriptions WHERE user_id=?").bind(user.id).first();
-  return json({subscription:sub||{status:"free"}},200,allowed);
+  const sub=await getSubscription(env,user.id);
+  const premium=isPremiumSub(sub);
+  const [reminders,observations,evidence]=await Promise.all([
+   env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE user_id=?").bind(user.id).first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM observations WHERE actor_user_id=?").bind(user.id).first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM evidence_items WHERE owner_user_id=?").bind(user.id).first<any>()]);
+  return json({plan:premium?"premium":"free",premium,billing_enabled:billingConfigured(env),billing_configured:billingConfigured(env),price_usd_monthly:9.99,trial_days:3,subscription:sub?{status:sub.status,trial_end:sub.trial_end,current_period_end:sub.current_period_end,has_billing_customer:Boolean(sub.stripe_customer_id)}:{status:"free"},limits:premium?{reminders:null,observations:null,evidence:null,workspaces:null}:FREE_LIMITS,usage:{reminders:Number(reminders?.n||0),observations:Number(observations?.n||0),evidence:Number(evidence?.n||0)}},200,allowed);
+ }
+ if(u.pathname==="/api/premium/report"&&req.method==="GET"){
+  if(!user)return json({error:"unauthorized"},401,allowed);
+  if(!(await isPremium(env,user.id)))return json({error:"premium_required",message:"Premium report export is a Premium feature. Basic account export remains free in Consent & privacy.",plan:"free"},402,allowed);
+  const [workspaces,connections,reminders,observations,evidence]=await Promise.all([
+   env.DB.prepare("SELECT id,name,created_at FROM workspaces WHERE owner_user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT provider,status,created_at FROM social_connections WHERE user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT rule_json,status,created_at FROM alerts WHERE user_id=? ORDER BY created_at").bind(user.id).all(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM observations WHERE actor_user_id=?").bind(user.id).first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM evidence_items WHERE owner_user_id=?").bind(user.id).first<any>()]);
+  const report={generated_at:new Date().toISOString(),format:"social-watch-premium-report-v1",account:{email:user.email,display_name:user.display_name},plan:"premium",workspaces:workspaces.results,connections:connections.results,reminders:(reminders.results||[]).map((r:any)=>{try{const rule=JSON.parse(r.rule_json||"{}");return {title:rule.title||"Reminder",description:rule.description||"",status:r.status,created_at:r.created_at}}catch{return {title:"Reminder",status:r.status,created_at:r.created_at}}}),counts:{observations:Number(observations?.n||0),evidence:Number(evidence?.n||0)},notes:["Provider tokens, passwords, and payment credentials are excluded.","Records are owner-submitted/connected data; a report is context for conversation, not proof of conduct."]};
+  if(u.searchParams.get("format")==="html"){
+   const esc=(v:unknown)=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] as string));
+   const rows=(items:any[],fn:(x:any)=>string)=>items.length?items.map(fn).join(""):"<li>None</li>";
+   const html="<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Social Watch Premium Report</title><style>body{font-family:system-ui,sans-serif;max-width:800px;margin:40px auto;padding:0 20px;line-height:1.6;color:#111}h1{font-size:26px}@media print{a{display:none}}</style></head><body><h1>Social Watch Premium Report</h1><p>Generated "+esc(report.generated_at)+" for "+esc(user.email)+"</p><h2>Workspaces</h2><ul>"+rows(report.workspaces,(w:any)=>"<li>"+esc(w.name)+" — "+esc(w.created_at)+"</li>")+"</ul><h2>Connected accounts</h2><ul>"+rows(report.connections,(c:any)=>"<li>"+esc(c.provider)+" — "+esc(c.status)+" — "+esc(c.created_at)+"</li>")+"</ul><h2>Reminders</h2><ul>"+rows(report.reminders,(r:any)=>"<li>"+esc(r.title)+(r.description?" — "+esc(r.description):"")+" ("+esc(r.status)+")</li>")+"</ul><h2>Records</h2><p>Observations: "+report.counts.observations+" · Evidence items: "+report.counts.evidence+"</p><p>"+esc(report.notes.join(" "))+"</p></body></html>";
+   return new Response(html,{status:200,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","content-disposition":"attachment; filename=social-watch-premium-report.html",...(allowed?{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","vary":"Origin"}:{})}});
+  }
+  return json(report,200,allowed,{"content-disposition":"attachment; filename=social-watch-premium-report.json"});
  }
  if(u.pathname==="/api/billing/checkout"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
-  if(env.BILLING_ENABLED!=="true"||!env.STRIPE_SECRET_KEY||!env.STRIPE_PRICE_ID)return json({error:"billing_not_configured",message:"Checkout is paused until tax registrations and billing configuration are verified."},503,allowed);
-  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/?billing=cancel","customer_email":user.email});
+  if(env.BILLING_ENABLED!=="true"||!env.STRIPE_SECRET_KEY||!env.STRIPE_PRICE_ID)return json({error:"billing_not_configured",message:"Checkout opening soon — finishing Stripe setup. Premium is $9.99/month with a 3-day trial once enabled."},503,allowed);
+  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/app?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/app?billing=cancel","customer_email":user.email});
   const res=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
   const data:any=await res.json();if(!res.ok)return json({error:"checkout_unavailable",detail:data.error?.message||"Stripe rejected checkout"},502,allowed);
   return json({url:data.url},200,allowed);
@@ -927,7 +959,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!user)return json({error:"unauthorized"},401,allowed);
   if(!env.STRIPE_SECRET_KEY)return json({error:"billing_not_configured"},503,allowed);
   const sub=await env.DB.prepare("SELECT stripe_customer_id FROM subscriptions WHERE user_id=?").bind(user.id).first<any>();if(!sub?.stripe_customer_id)return json({error:"no_billing_customer"},404,allowed);
-  const form=new URLSearchParams({customer:sub.stripe_customer_id,return_url:env.APP_ORIGIN+"/?view=billing"});
+  const form=new URLSearchParams({customer:sub.stripe_customer_id,return_url:env.APP_ORIGIN+"/app?view=billing"});
   const res=await fetch("https://api.stripe.com/v1/billing_portal/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
   const data:any=await res.json();if(!res.ok)return json({error:"portal_unavailable"},502,allowed);return json({url:data.url},200,allowed);
  }

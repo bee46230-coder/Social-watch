@@ -24,7 +24,7 @@
 <button data-view="footprint"><span class="ico">⌕</span>Public Footprint</button> <button data-view="dating"><span class="ico">♡</span>Dating Exports</button>
 <button data-view="alerts"><span class="ico">♧</span>Alerts</button>
 <button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
-<button data-view="billing"><span class="ico">▤</span>Free access</button>
+<button data-view="billing"><span class="ico">▤</span>Free & Premium</button>
 </nav>
 <div class="sidefoot"><div class="eyebrow">Built around trust</div><p>Every shared connection must be authorized by its account owner. Access can be reviewed and revoked.</p><button class="btn" style="width:100%" data-go="privacy">Review privacy</button><p style="margin:12px 0 0"><a href="/" style="color:#75dce8">Public website</a> · <a href="/investigations" style="color:#75dce8">Investigations</a> · <a href="/guide" style="color:#75dce8">Practical guide</a></p></div>
 </aside>
@@ -110,7 +110,24 @@
 </section>
 <section class="view" id="alerts"><h2 class="sectiontitle">Alerts & reminders</h2><p class="sectiondesc">Create personal reminders in your private workspace after signing in. They do not monitor social accounts or send notifications.</p><div class="card"><div class="formrow"><input class="field" id="alertTitle" maxlength="100" placeholder="Reminder title (e.g. Review shared consent)" style="flex:1 1 240px"><button class="btn primary" id="addAlert" type="button">Add reminder</button></div><div id="alertList" class="empty" style="margin-top:16px">Sign in to save personal reminders to your private workspace. Reminders do not monitor social accounts or send notifications.</div></div></section>
 <section class="view" id="privacy"><h2 class="sectiontitle">Consent & privacy center</h2><p class="sectiondesc">People stay in control of their accounts, information, and participation.</p><div class="grid"><div class="card half"><h3 style="font-size:14px;margin-top:0">Consent principles</h3><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Every connection must be authorized by that account's owner.</span></div><div class="feature"><span class="check">✓</span><span>Sharing scopes are specific, visible, and revocable.</span></div><div class="feature"><span class="check">✓</span><span>Connected accounts can be disconnected directly in Connections.</span></div><div class="feature"><span class="check">✓</span><span>Evidence uploads are not enabled; future records will show source and retention details.</span></div></div></div><div class="card half"><h3 style="font-size:14px;margin-top:0">Your controls</h3><div class="switchrow"><div><b>Account visibility</b><small>Sharing settings are managed per workspace.</small></div><span class="status">Private</span></div><div class="switchrow"><div><b>Data export</b><small>Download authorized records and account information.</small></div><a class="btn" href="/contact">Request by email</a></div><div class="switchrow"><div><b>Account deletion request</b><small>Request deletion of your account information.</small></div><a class="btn" href="/contact">Request by email</a></div></div></div></section>
-<section class="view" id="billing"><h2 class="sectiontitle">Free access</h2><p class="sectiondesc">Social Watch is free to use. No paid subscription or trial is offered. Voluntary supporter contributions help fund development and business licensing.</p><div class="card"><div class="eyebrow">Free access</div><h2 style="font-size:30px;margin:12px 0">$0</h2><p class="subtle">Use the workspace, connect your own accounts, and read the educational resources without a payment card.</p><div class="featurelist" style="margin-top:18px"><div class="feature"><span class="check">✓</span><span>Public learning resources and sharing checklist</span></div><div class="feature"><span class="check">✓</span><span>Workspace, authorized account connections, and reminders</span></div><div class="feature"><span class="check">✓</span><span>No subscription — optional voluntary supporter contributions only</span></div></div><a class="btn primary" style="margin-top:20px;display:inline-block" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a> <a class="btn" style="margin-top:20px;display:inline-block" href="/">Visit the public website</a><p class="subtle" style="margin-top:14px;line-height:1.6">Choose your amount ($5 suggested, $1 minimum) via Stripe. This is a voluntary contribution toward development and business licensing — not a subscription, not a charitable donation, and it does not unlock premium features.</p></div></section>
+<section class="view" id="billing"><h2 class="sectiontitle">Free & Premium</h2><p class="sectiondesc">All basic tools are free. Premium removes record limits and adds report export. Consent, privacy, disconnect, account deletion, and basic account export are never behind a paywall.</p>
+<div class="notice"><span>ⓘ</span><div id="billingStatus">Sign in to see your current plan.</div></div>
+<div class="grid">
+<div class="card half"><div class="eyebrow">Free</div><h2 style="font-size:30px;margin:12px 0">$0</h2><div class="featurelist">
+<div class="feature"><span class="check">✓</span><span>Photo Compare, reverse-image links, Public Footprint, Known Connections, dating export import</span></div>
+<div class="feature"><span class="check">✓</span><span>Connect your own YouTube / LinkedIn accounts (TikTok in review, Meta not configured)</span></div>
+<div class="feature"><span class="check">✓</span><span>Up to 5 reminders, 10 observations / evidence records, 1 workspace</span></div>
+<div class="feature"><span class="check">✓</span><span>Basic account export, disconnect, and deletion — always free</span></div></div></div>
+<div class="card half"><div class="eyebrow">Premium</div><h2 style="font-size:30px;margin:12px 0">$9.99<span style="font-size:15px;color:var(--muted)">/month · 3-day free trial</span></h2><div class="featurelist">
+<div class="feature"><span class="check">✓</span><span>Everything in Free</span></div>
+<div class="feature"><span class="check">✓</span><span>Unlimited reminders, observations, and evidence records</span></div>
+<div class="feature"><span class="check">✓</span><span>Premium report export — printable HTML or JSON summary of your account data</span></div>
+<div class="feature"><span class="check">✓</span><span>Cancel anytime in the billing portal; trial converts to paid unless cancelled before it ends; taxes may apply</span></div></div>
+<div class="formrow" style="margin-top:18px"><button class="btn primary" id="premiumUpgrade" type="button">Start 3-day free trial</button><button class="btn" id="premiumPortal" type="button" style="display:none">Manage billing</button><button class="btn" id="premiumReport" type="button" style="display:none">Download Premium report</button></div>
+<p class="subtle" id="billingMessage" role="status" style="margin-top:12px;line-height:1.6"></p></div>
+</div>
+<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Just want to chip in?</h3><p class="subtle" style="line-height:1.6">A voluntary supporter contribution (choose your amount, $5 suggested) funds development and business licensing. It is separate from Premium, is not a subscription or charitable donation, and does not unlock features.</p><a class="btn" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a></div>
+</section>
 <footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a> · <a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="color:#75dce8">Support</a></span></footer>
 </main></div><div id="authModal" style="display:none;position:fixed;inset:0;z-index:20;background:#020711dd;backdrop-filter:blur(8px);padding:18px;place-items:center"><div class="card" style="width:min(440px,100%);box-shadow:0 25px 90px #0009"><div class="eyebrow">Private account access</div><h2 style="margin:9px 0 7px">Sign in to Social Watch</h2><p class="subtle" style="line-height:1.6">We’ll email you a one-time code. No password needed. Never enter your social-media password here.</p><label for="authEmail" class="subtle">Email address</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="you@example.com" style="margin:7px 0 12px"><button id="sendCode" class="btn primary" style="width:100%">Send sign-in code</button><div id="codeStep" style="display:none;margin-top:14px"><label for="authCode" class="subtle">Six-digit code</label><input id="authCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:7px 0 12px"><button id="verifyCode" class="btn primary" style="width:100%">Verify and sign in</button></div><p id="authMessage" class="subtle" role="status" style="margin:12px 0 0"></p><button id="closeAuth" class="btn" style="width:100%;margin-top:14px">Close</button></div></div><div class="toast" id="toast" role="status"></div>
 <script>
@@ -667,6 +684,53 @@ file.addEventListener("change",function(){
  reader.onerror=function(){out.innerHTML='<p class="subtle">Could not read that file in your browser.</p>';};
  reader.readAsText(f);
 });
+})();
+</script>
+
+<script>
+// Premium billing view: plan status, checkout, portal, report export.
+(function(){
+ var statusEl=document.getElementById("billingStatus"),msg=document.getElementById("billingMessage");
+ var up=document.getElementById("premiumUpgrade"),portal=document.getElementById("premiumPortal"),report=document.getElementById("premiumReport");
+ if(!statusEl||!up)return;
+ var state=null;
+ async function loadBilling(){
+  try{
+   var r=await fetch("/api/billing/subscription",{credentials:"include"});
+   if(r.status===401){statusEl.textContent="Sign in to see your current plan and start a trial.";return;}
+   var d=await r.json();state=d;
+   var sub=d.subscription||{};
+   statusEl.textContent=d.premium?("You are on Premium ("+(sub.status||"active")+")"+(sub.current_period_end?(" · current period ends "+new Date(sub.current_period_end).toLocaleDateString()):"")+((sub.status==="trialing"&&sub.trial_end)?(" · trial ends "+new Date(sub.trial_end).toLocaleDateString()):""))
+     :("You are on the Free plan · reminders "+(d.usage?d.usage.reminders:0)+"/"+(d.limits?d.limits.reminders:5)+(d.billing_enabled?"":" · Checkout opening soon — finishing Stripe setup."));
+   up.style.display=d.premium?"none":"";
+   up.disabled=!d.billing_enabled;
+   if(!d.billing_enabled&&!d.premium)msg.textContent="Checkout opening soon — finishing Stripe setup. No card is collected until checkout is enabled.";
+   portal.style.display=(sub.has_billing_customer)?"":"none";
+   report.style.display=d.premium?"":"none";
+  }catch(e){statusEl.textContent="Could not load plan status right now.";}
+ }
+ up.addEventListener("click",async function(){
+  up.disabled=true;msg.textContent="Opening secure Stripe checkout…";
+  try{var r=await fetch("/api/billing/checkout",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:"{}"});
+   var d=await r.json().catch(function(){return{}});
+   if(r.ok&&d.url){location.href=d.url;return;}
+   msg.textContent=d.message||"Checkout opening soon — finishing Stripe setup.";up.disabled=false;
+  }catch(e){msg.textContent="Checkout is unavailable right now. Please try again later.";up.disabled=false;}
+ });
+ portal.addEventListener("click",async function(){
+  portal.disabled=true;
+  try{var r=await fetch("/api/billing/portal",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:"{}"});
+   var d=await r.json().catch(function(){return{}});
+   if(r.ok&&d.url){location.href=d.url;return;}
+   msg.textContent="Billing portal is unavailable right now.";portal.disabled=false;
+  }catch(e){msg.textContent="Billing portal is unavailable right now.";portal.disabled=false;}
+ });
+ report.addEventListener("click",function(){location.href="/api/premium/report?format=html";});
+ document.querySelector('[data-view="billing"]')?.addEventListener("click",loadBilling);
+ var params=new URLSearchParams(location.search);
+ if(params.get("billing")==="success")msg.textContent="Thanks — if checkout completed, Premium activates once Stripe confirms your subscription. Refresh plan status in a moment.";
+ if(params.get("billing")==="cancel")msg.textContent="Checkout cancelled. You are still on the Free plan.";
+ loadBilling();
 })();
 </script>
 </body></html>

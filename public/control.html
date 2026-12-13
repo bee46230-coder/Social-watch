@@ -42,12 +42,12 @@ footer{text-align:center;color:#73869f;font-size:10px;margin-top:24px}
 <a class="tile" href="https://dash.cloudflare.com/" target="_blank" rel="noopener"><span class="ico">☁</span><span><b>Cloudflare</b><small>Workers, domains, and service settings</small></span></a>
 <a class="tile" href="https://github.com/bee46230-coder/Social-watch/actions" target="_blank" rel="noopener"><span class="ico">⚙</span><span><b>Deployment history</b><small>Builds and deployment results</small></span></a>
 </section>
-<div class="note"><b>Security:</b> Owner Admin is separately gated by server-side email allowlisting and one-time email sign-in. This launcher stores no passwords or API keys. Monetag, Cloudflare, and GitHub use their own logins. Social-platform integrations are not approved or connected yet, and Cloudflare traffic analytics are available; embedding those metrics in Owner Admin is the remaining step.</div>
+<div class="note"><b>Security:</b> Owner Admin is separately gated by server-side email allowlisting and one-time email sign-in. This launcher stores no passwords or API keys. Monetag, Cloudflare, and GitHub use their own logins. YouTube and LinkedIn connections are configured and live, TikTok is in provider review, and Meta Facebook/Instagram is not configured yet. Cloudflare traffic analytics are available; embedding those metrics in Owner Admin is the remaining step.</div>
 <div class="installrow"><p>Install this control center on your Android home screen for one-tap access.</p><button class="install" id="install" type="button" hidden>Install app</button></div>
 <footer>Social Watch · private credentials stay with their providers</footer>
 </main>
 <script>
-const API="https://social-watch-api.bee46230.workers.dev/api/health";
+const API="/api/health";
 function set(id,label,good){const el=document.getElementById(id);el.textContent=label;el.className=good?"ok":"wait";}
 async function refresh(){const s=document.getElementById("siteStatus");s.textContent="Checking…";s.className="wait";try{const r=await fetch("/",{method:"HEAD",cache:"no-store"});set("siteStatus",r.ok?"Online":"HTTP "+r.status,r.ok);}catch{set("siteStatus","Could not check",false);}
 try{const r=await fetch(API,{cache:"no-store"});const d=await r.json();set("apiStatus",d.ok&&d.database==="connected"?"Online · database connected":"Needs attention",Boolean(d.ok&&d.database==="connected"));set("emailStatus",d.email_auth_configured?"Configured":"Not configured",Boolean(d.email_auth_configured));set("socialStatus",d.social_integrations_enabled?"Enabled":"Not connected",Boolean(d.social_integrations_enabled));}catch{set("apiStatus","Could not check",false);set("emailStatus","Unknown",false);set("socialStatus","Unknown",false);}}

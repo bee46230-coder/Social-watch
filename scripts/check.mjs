@@ -22,6 +22,8 @@ const routeFile = {
   "/checklist": "checklist.html", "/privacy": "privacy.html",
   "/terms": "terms.html", "/contact": "contact.html",
   "/tiktok-ads": "tiktok-ads.html", "/investigations": "investigations.html",
+  "/photo-compare": "photo-compare.html", "/public-footprint": "public-footprint.html",
+  "/dating-export": "dating-export.html",
   "/app": "app.html", "/admin": "admin.html", "/icon.svg": "icon.svg",
   "/favicon.ico": "favicon.ico", "/apple-touch-icon.png": "apple-touch-icon.png",
   "/manifest.webmanifest": "manifest.webmanifest", "/robots.txt": "robots.txt",
@@ -49,7 +51,7 @@ ok("preview-wording scan done");
 // 3. Internal links use clean URLs; sitemap/canonicals are clean.
 for (const file of readdirSync(join(root, "public")).filter((f) => f.endsWith(".html"))) {
   const text = readFileSync(join(root, "public", file), "utf8");
-  const bad = text.match(/href="\/(about|guide|checklist|privacy|terms|contact|tiktok-ads|investigations|app|admin)\.html"/g);
+  const bad = text.match(/href="\/(about|guide|checklist|privacy|terms|contact|tiktok-ads|investigations|app|admin|photo-compare|public-footprint|dating-export)\.html"/g);
   if (bad) fail(`public/${file} has .html internal links: ${bad.join(", ")}`);
   if (/canonical" href="https:\/\/www\.socialwatch\.net\/[a-z-]+\.html"/.test(text)) {
     fail(`public/${file} canonical points at a .html URL`);
@@ -90,5 +92,23 @@ const workerCode = src.replace(/const PAGES = \{.*\};/s, "const PAGES = {};")
 try { new vm.Script(workerCode); ok("frontend worker compiles"); }
 catch (e) { fail(`src/index.ts does not compile: ${e.message}`); }
 
+
+// 6. SEO landing pages + OG tags + sitemap entries.
+for (const [file, needle] of [["photo-compare.html", "/app#photo"],
+                              ["public-footprint.html", "/app#footprint"],
+                              ["dating-export.html", "/app#dating"]]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  if (!text.includes(needle)) fail(`public/${file} missing CTA ${needle}`);
+  if (!text.includes("og:title")) fail(`public/${file} missing OG tags`);
+  if (!sitemap.includes(file.replace(".html", ""))) fail(`sitemap missing ${file}`);
+}
+for (const file of ["index.html", "about.html", "guide.html", "checklist.html",
+                    "privacy.html", "terms.html", "contact.html",
+                    "investigations.html", "tiktok-ads.html"]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  if (!text.includes("og:title") || !text.includes("twitter:card"))
+    fail(`public/${file} missing OG/Twitter tags`);
+}
+ok("SEO landing pages, OG tags, sitemap entries present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");

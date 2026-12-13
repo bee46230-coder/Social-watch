@@ -403,6 +403,7 @@ document.getElementById("linkedinConnect")?.addEventListener("click",()=>{
 });
 document.getElementById("linkedinRefresh")?.addEventListener("click",loadLinkedInAccounts);
 
+let snapErrorReason="";
 async function loadSnapchatAccounts(){
  const box=document.getElementById("snapchatAccounts"),msg=document.getElementById("snapchatMessage");
  if(!box)return;
@@ -416,7 +417,7 @@ async function loadSnapchatAccounts(){
   snapConnectionCount=count;updateConnectionStat();
   if(msg&&msg.textContent==="Sign in to connect Snapchat.")msg.textContent=d.configured?"Snapchat direct connection is available.":"Snapchat app keys are not configured yet — the Snap developer app still needs to be created and approved.";
   box.innerHTML="";
-  if(!count){box.className="empty";box.textContent="No Snapchat account connected yet.";if(msg&&msg.textContent.includes("authorization completed"))msg.textContent="Snapchat approved it, but Social Watch has no saved Snapchat connection yet. Click Connect Snapchat again in this same browser.";return;}
+  if(!count){box.className="empty";box.textContent="No Snapchat account connected yet.";if(msg&&snapErrorReason)msg.textContent=snapErrorReason;else if(msg&&msg.textContent.includes("authorization completed"))msg.textContent="Snapchat approved it, but Social Watch has no saved Snapchat connection yet. Click Connect Snapchat again in this same browser.";else if(msg&&msg.textContent.includes("Redirecting to Snapchat"))msg.textContent="Snapchat direct connection is available. Click Connect Snapchat to try again.";return;}
   if(msg)msg.textContent="Snapchat connected.";
   for(const a of d.accounts){
    const row=document.createElement("div");row.className="rowitem";
@@ -553,12 +554,14 @@ if(snapStatus==="connected"){
 }else if(snapStatus==="error"){
  const msg=document.getElementById("snapchatMessage");
  const reason=initialParams.get("reason")||"Snapchat authorization was cancelled or failed. Please try Connect Snapchat again.";
+ snapErrorReason=reason;
  if(msg)msg.textContent=reason;
  history.replaceState({},"",location.pathname+"?view=connections");
  if(reason.toLowerCase().includes("sign in")){authOpen();authMessage.textContent="Sign in to Social Watch first, then click Connect Snapchat again. Snapchat approval alone does not create a Social Watch account.";}
 }
 
 checkHealth().then(refreshAccount);
+window.addEventListener("pageshow",function(e){if(e.persisted){refreshAccount();}});
 </script>
 <script>
 // Photo Compare: local perceptual hashing. Compares photos, never identifies people/faces.

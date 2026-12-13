@@ -73,7 +73,10 @@ for (const needle of ["tiktokConnect", "/connections/tiktok/start", "/connection
                       "linkedinConnect", "/connections/linkedin/start", "/connections/linkedin/accounts",
                       "pipedreamConnect", "/connections/pipedream/link",
                       "photoFiles", "reverseUrl", "lens.google.com/uploadbyurl",
-                      "does not identify people or faces"]) {
+                      "does not identify people or faces",
+                      "fpConsent", "fpGo", "Public Footprint Check", "Known Connections",
+                      "no reverse phone/name database", "duckduckgo.com", "site:",
+                      "sw_known_connections"]) {
   if (!app.includes(needle)) fail(`public/app.html missing ${needle}`);
 }
 ok("inline scripts compile; connection UI present");

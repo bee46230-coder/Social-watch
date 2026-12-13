@@ -21,6 +21,7 @@
 <button data-view="activity"><span class="ico">◷</span>Activity</button>
 <button data-view="connections"><span class="ico">◎</span>Connections</button>
 <button data-view="photo"><span class="ico">▣</span>Photo Compare</button>
+<button data-view="footprint"><span class="ico">⌕</span>Public Footprint</button>
 <button data-view="alerts"><span class="ico">♧</span>Alerts</button>
 <button data-view="privacy"><span class="ico">◇</span>Consent & privacy</button>
 <button data-view="billing"><span class="ico">▤</span>Free access</button>
@@ -63,17 +64,48 @@
 <div id="reverseResults" aria-live="polite"></div>
 </div>
 </section>
+
+<section class="view" id="footprint">
+<div class="welcome"><div><h2>Public Footprint Check</h2><p>Audit what is publicly indexed about details you already have — your own, or a partner's that they willingly shared for this check. This is not a reverse phone/name lookup, not an address lookup, and uses no people-search broker data.</p></div></div>
+<div class="notice"><span>ⓘ</span><div><b>Client-side only.</b> Nothing you type here is sent to or stored by Social Watch servers. Clicking a result link sends that search query to the search engine or platform you chose, under their policies. Results are whatever those sites publicly index — Social Watch does not verify identity, or that profiles belong to the same person.</div></div>
+<div class="card" style="margin-bottom:14px">
+<div class="cardhead"><h3>Details you already have permission to check</h3><span class="subtle">Local only · no server storage</span></div>
+<div class="grid">
+<div class="half"><label class="subtle" for="fpName">Name</label><input class="field" id="fpName" autocomplete="off" placeholder="e.g. Jordan Example" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="fpUser">Username / handle</label><input class="field" id="fpUser" autocomplete="off" placeholder="e.g. jordan.example" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="fpPhone">Phone (exact-match web search only)</label><input class="field" id="fpPhone" autocomplete="off" inputmode="tel" placeholder="Number you already have" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="fpEmail">Email</label><input class="field" id="fpEmail" autocomplete="off" inputmode="email" placeholder="name@example.com" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="fpCity">City (optional, narrows name search)</label><input class="field" id="fpCity" autocomplete="off" placeholder="e.g. Spokane" style="margin-top:6px"></div>
+</div>
+<label style="display:flex;gap:10px;align-items:flex-start;margin:16px 0;font-size:12px;line-height:1.55;color:#c1cee0"><input type="checkbox" id="fpConsent" style="margin-top:3px"> <span>I confirm this is my own footprint, or details a partner willingly shared with me for this check. I will not use it to identify, track, harass, or secretly monitor anyone.</span></label>
+<button class="btn primary" id="fpGo" type="button">Generate public search links</button>
+<div id="fpResults" aria-live="polite" style="margin-top:16px"><p class="subtle">No links generated yet.</p></div>
+</div>
+<div class="card">
+<div class="cardhead"><h3>Known Connections mapper</h3><span class="subtle">Manual only · saved in this browser</span></div>
+<p class="subtle" style="font-size:12px;line-height:1.6">Record only publicly visible connections you personally observed (follows, tagged together, commented, listed as a friend where public), with the public source URL. Social Watch does not discover, scrape, or harvest friends/followers. Entries stay in this browser's local storage; export or delete them anytime.</p>
+<div class="grid">
+<div class="half"><label class="subtle" for="kcFrom">Public profile / name</label><input class="field" id="kcFrom" placeholder="e.g. @jordan.example" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="kcTo">Connected public profile / name</label><input class="field" id="kcTo" placeholder="e.g. @sam.public" style="margin-top:6px"></div>
+<div class="half"><label class="subtle" for="kcType">Publicly visible connection</label><select class="field" id="kcType" style="margin-top:6px"><option>Follows</option><option>Tagged together</option><option>Commented</option><option>Listed as friend (public)</option><option>Other public interaction</option></select></div>
+<div class="half"><label class="subtle" for="kcSource">Public source URL</label><input class="field" id="kcSource" type="url" placeholder="https://…" style="margin-top:6px"></div>
+</div>
+<div class="formrow"><button class="btn primary" id="kcAdd" type="button">Add connection</button><button class="btn" id="kcExport" type="button">Export JSON</button><button class="btn" id="kcClear" type="button">Delete all</button></div>
+<div id="kcList" aria-live="polite" style="margin-top:14px"></div>
+</div>
+</section>
 <section class="view" id="alerts"><h2 class="sectiontitle">Alerts & reminders</h2><p class="sectiondesc">Create personal reminders in your private workspace after signing in. They do not monitor social accounts or send notifications.</p><div class="card"><div class="formrow"><input class="field" id="alertTitle" maxlength="100" placeholder="Reminder title (e.g. Review shared consent)" style="flex:1 1 240px"><button class="btn primary" id="addAlert" type="button">Add reminder</button></div><div id="alertList" class="empty" style="margin-top:16px">Sign in to save personal reminders to your private workspace. Reminders do not monitor social accounts or send notifications.</div></div></section>
 <section class="view" id="privacy"><h2 class="sectiontitle">Consent & privacy center</h2><p class="sectiondesc">People stay in control of their accounts, information, and participation.</p><div class="grid"><div class="card half"><h3 style="font-size:14px;margin-top:0">Consent principles</h3><div class="featurelist"><div class="feature"><span class="check">✓</span><span>Every connection must be authorized by that account's owner.</span></div><div class="feature"><span class="check">✓</span><span>Sharing scopes are specific, visible, and revocable.</span></div><div class="feature"><span class="check">✓</span><span>Connected accounts can be disconnected directly in Connections.</span></div><div class="feature"><span class="check">✓</span><span>Evidence uploads are not enabled; future records will show source and retention details.</span></div></div></div><div class="card half"><h3 style="font-size:14px;margin-top:0">Your controls</h3><div class="switchrow"><div><b>Account visibility</b><small>Sharing settings are managed per workspace.</small></div><span class="status">Private</span></div><div class="switchrow"><div><b>Data export</b><small>Download authorized records and account information.</small></div><a class="btn" href="/contact">Request by email</a></div><div class="switchrow"><div><b>Account deletion request</b><small>Request deletion of your account information.</small></div><a class="btn" href="/contact">Request by email</a></div></div></div></section>
 <section class="view" id="billing"><h2 class="sectiontitle">Free access</h2><p class="sectiondesc">Social Watch is free to use. No paid subscription, trial, or checkout is currently offered.</p><div class="card"><div class="eyebrow">Free access</div><h2 style="font-size:30px;margin:12px 0">$0</h2><p class="subtle">Use the workspace, connect your own accounts, and read the educational resources without a payment card.</p><div class="featurelist" style="margin-top:18px"><div class="feature"><span class="check">✓</span><span>Public learning resources and sharing checklist</span></div><div class="feature"><span class="check">✓</span><span>Workspace, authorized account connections, and reminders</span></div><div class="feature"><span class="check">✓</span><span>No paid checkout or subscription at this time</span></div></div><a class="btn" style="margin-top:20px;display:inline-block" href="/">Visit the public website</a></div></section>
 <footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a></span></footer>
 </main></div><div id="authModal" style="display:none;position:fixed;inset:0;z-index:20;background:#020711dd;backdrop-filter:blur(8px);padding:18px;place-items:center"><div class="card" style="width:min(440px,100%);box-shadow:0 25px 90px #0009"><div class="eyebrow">Private account access</div><h2 style="margin:9px 0 7px">Sign in to Social Watch</h2><p class="subtle" style="line-height:1.6">We’ll email you a one-time code. No password needed. Never enter your social-media password here.</p><label for="authEmail" class="subtle">Email address</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="you@example.com" style="margin:7px 0 12px"><button id="sendCode" class="btn primary" style="width:100%">Send sign-in code</button><div id="codeStep" style="display:none;margin-top:14px"><label for="authCode" class="subtle">Six-digit code</label><input id="authCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:7px 0 12px"><button id="verifyCode" class="btn primary" style="width:100%">Verify and sign in</button></div><p id="authMessage" class="subtle" role="status" style="margin:12px 0 0"></p><button id="closeAuth" class="btn" style="width:100%;margin-top:14px">Close</button></div></div><div class="toast" id="toast" role="status"></div>
 <script>
-const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
+const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
 function showView(name){if(!titles[name])return;document.querySelectorAll(".view").forEach(v=>v.classList.toggle("active",v.id===name));document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.view===name));document.getElementById("pageTitle").textContent=titles[name];window.scrollTo({top:0,behavior:"smooth"});}
 document.querySelectorAll("[data-view]").forEach(b=>b.addEventListener("click",()=>{showView(b.dataset.view);}));
 document.querySelectorAll("[data-go]").forEach(b=>b.addEventListener("click",()=>showView(b.dataset.go)));
 if(location.hash==="#photo")showView("photo");
+if(location.hash==="#footprint")showView("footprint");
 if("serviceWorker" in navigator && location.protocol!=="file:"){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{}));}
 
 const API="/api";
@@ -472,6 +504,88 @@ if(rBtn)rBtn.addEventListener("click",function(){
  var links=[["Google Lens","https://lens.google.com/uploadbyurl?url="+enc],["Bing Visual Search","https://www.bing.com/images/searchbyimage/upload?imgurl="+enc+"&cbir=sbi"],["Yandex Images","https://yandex.com/images/search?rpt=imageview&url="+enc]];
  rOut.innerHTML=links.map(function(l){return "<p><a class=\"btn\" target=\"_blank\" rel=\"noopener noreferrer\" href=\""+l[1]+"\">Search on "+l[0]+" ↗</a></p>";}).join("")+"<p class=\"subtle\">These open third-party services with the URL you provided. Social Watch does not upload your files.</p>";
 });
+})();
+</script>
+
+<script>
+// Public Footprint Check + Known Connections: client-side only, consent-gated, no lookup databases.
+(function(){
+var go=document.getElementById("fpGo"); if(!go)return;
+function v(id){return (document.getElementById(id).value||"").trim();}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function link(label,url){return '<p style="margin:7px 0"><a class="btn" target="_blank" rel="noopener noreferrer" href="'+esc(url)+'">'+esc(label)+' ↗</a></p>';}
+function engines(q){
+ return link("Google: "+q,"https://www.google.com/search?q="+encodeURIComponent(q))
+ +link("Bing: "+q,"https://www.bing.com/search?q="+encodeURIComponent(q))
+ +link("DuckDuckGo: "+q,"https://duckduckgo.com/?q="+encodeURIComponent(q));
+}
+var sites=[["Facebook","facebook.com"],["Instagram","instagram.com"],["TikTok","tiktok.com"],["X","x.com"],["LinkedIn","linkedin.com"],["YouTube","youtube.com"],["Reddit","reddit.com"]];
+go.addEventListener("click",function(){
+ var out=document.getElementById("fpResults");
+ if(!document.getElementById("fpConsent").checked){out.innerHTML='<p class="subtle">Please tick the consent / own-footprint confirmation first.</p>';return;}
+ var name=v("fpName"),user=v("fpUser").replace(/^@/,""),phone=v("fpPhone"),email=v("fpEmail"),city=v("fpCity");
+ if(!name&&!user&&!phone&&!email){out.innerHTML='<p class="subtle">Enter at least one detail you already have permission to check.</p>';return;}
+ var html='<p class="subtle" style="line-height:1.6">These are outbound public web searches only. Results are whatever those sites publicly index; a matching name, handle, phone, or email does <b>not</b> prove a profile belongs to the same person. Social Watch has no reverse phone/name database, no address lookup, and no broker data.</p>';
+ var terms=[];
+ if(name)terms.push(["Name"+(city?" + city":""),'"'+name+'"'+(city?' "'+city+'"':"")]);
+ if(user)terms.push(["Username",'"'+user+'"']);
+ if(phone)terms.push(["Phone (exact match)",'"'+phone+'"']);
+ if(email)terms.push(["Email",'"'+email+'"']);
+ terms.forEach(function(t){html+='<h4 style="margin:16px 0 4px;font-size:13px">'+esc(t[0])+' — exact-match web search</h4>'+engines(t[1]);});
+ var siteTerm=user?'"'+user+'"':(name?'"'+name+'"':"");
+ if(siteTerm){
+  html+='<h4 style="margin:16px 0 4px;font-size:13px">Public pages on social platforms (site: search)</h4>';
+  sites.forEach(function(s){html+=link(s[0]+" public pages","https://www.google.com/search?q="+encodeURIComponent("site:"+s[1]+" "+siteTerm));});
+ }
+ if(user){
+  var u=encodeURIComponent(user);
+  html+='<h4 style="margin:16px 0 4px;font-size:13px">Possible public profile URLs for this handle</h4><p class="subtle">A page existing at a handle does not prove who owns it.</p>'
+  +link("Facebook /"+user,"https://www.facebook.com/"+u)
+  +link("Instagram @"+user,"https://www.instagram.com/"+u+"/")
+  +link("TikTok @"+user,"https://www.tiktok.com/@"+u)
+  +link("X @"+user,"https://x.com/"+u)
+  +link("LinkedIn /in/"+user,"https://www.linkedin.com/in/"+u)
+  +link("YouTube @"+user,"https://www.youtube.com/@"+u)
+  +link("Reddit u/"+user,"https://www.reddit.com/user/"+u);
+ }
+ out.innerHTML=html;
+});
+// Known Connections: manual entries, localStorage only.
+var KEY="sw_known_connections";
+function load(){try{var a=JSON.parse(localStorage.getItem(KEY)||"[]");return Array.isArray(a)?a:[];}catch(e){return[];}}
+function save(a){localStorage.setItem(KEY,JSON.stringify(a));}
+function render(){
+ var box=document.getElementById("kcList"),items=load();
+ if(!items.length){box.innerHTML='<p class="subtle">No known connections recorded yet. Add only connections you personally saw on a public page.</p>';return;}
+ box.innerHTML="";
+ items.forEach(function(it){
+  var row=document.createElement("div");row.className="rowitem";
+  var left=document.createElement("div");left.style.flex="1";
+  var b=document.createElement("strong");b.textContent=it.from+" — "+it.type+" → "+it.to;
+  var small=document.createElement("small");
+  if(it.source){var a=document.createElement("a");a.href=it.source;a.target="_blank";a.rel="noopener noreferrer";a.textContent=it.source;a.style.color="#75dce8";small.appendChild(a);}
+  else small.textContent="No source URL recorded";
+  left.append(b,small);
+  var del=document.createElement("button");del.className="btn";del.type="button";del.textContent="Delete";
+  del.addEventListener("click",function(){save(load().filter(function(x){return x.id!==it.id;}));render();});
+  row.append(left,del);box.appendChild(row);
+ });
+}
+document.getElementById("kcAdd").addEventListener("click",function(){
+ var from=v("kcFrom"),to=v("kcTo"),type=v("kcType"),source=v("kcSource");
+ if(!from||!to)return;
+ if(source&&!/^https?:\/\//i.test(source))return;
+ var items=load();items.unshift({id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),from:from,to:to,type:type,source:source,added_at:new Date().toISOString()});
+ save(items);render();
+ document.getElementById("kcFrom").value="";document.getElementById("kcTo").value="";document.getElementById("kcSource").value="";
+});
+document.getElementById("kcExport").addEventListener("click",function(){
+ var blob=new Blob([JSON.stringify(load(),null,2)],{type:"application/json"});
+ var a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="social-watch-known-connections.json";a.click();
+ setTimeout(function(){URL.revokeObjectURL(a.href);},2000);
+});
+document.getElementById("kcClear").addEventListener("click",function(){save([]);render();});
+render();
 })();
 </script>
 </body></html>

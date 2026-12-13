@@ -846,11 +846,78 @@ var contexts=[
 ];
 var mode="solo", lastResult=null;
 function esc(s){return String(s||"").replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+
+var zodiacSigns=[
+{name:"Aries",symbol:"♈",dates:"Mar 21–Apr 19",element:"Fire",modality:"Cardinal",traits:"bold, direct, energetic",strength:"brings spark, honesty, and momentum",watch:"impatience or blunt words under stress",prompt:"How do we slow down enough to hear each other before reacting?"},
+{name:"Taurus",symbol:"♉",dates:"Apr 20–May 20",element:"Earth",modality:"Fixed",traits:"steady, sensual, loyal",strength:"brings calm, consistency, and follow-through",watch:"stubbornness or resisting needed change",prompt:"What change feels threatening, and what would make it feel safe?"},
+{name:"Gemini",symbol:"♊",dates:"May 21–Jun 20",element:"Air",modality:"Mutable",traits:"curious, witty, adaptable",strength:"brings conversation, humor, and fresh ideas",watch:"restlessness or mixed signals",prompt:"How do we say the serious thing clearly, not just cleverly?"},
+{name:"Cancer",symbol:"♋",dates:"Jun 21–Jul 22",element:"Water",modality:"Cardinal",traits:"nurturing, intuitive, protective",strength:"brings care, memory for what matters, and home-building",watch:"withdrawing or holding hurts silently",prompt:"How do we ask for comfort directly instead of testing each other?"},
+{name:"Leo",symbol:"♌",dates:"Jul 23–Aug 22",element:"Fire",modality:"Fixed",traits:"warm, expressive, proud",strength:"brings generosity, play, and visible affection",watch:"needing reassurance or taking critique personally",prompt:"How do we make each other feel chosen and appreciated, specifically?"},
+{name:"Virgo",symbol:"♍",dates:"Aug 23–Sep 22",element:"Earth",modality:"Mutable",traits:"thoughtful, precise, helpful",strength:"brings care through actions and problem-solving",watch:"criticism or overthinking small things",prompt:"How do we offer help without it sounding like correction?"},
+{name:"Libra",symbol:"♎",dates:"Sep 23–Oct 22",element:"Air",modality:"Cardinal",traits:"diplomatic, romantic, fair-minded",strength:"brings harmony, partnership focus, and tact",watch:"avoiding conflict or indecision to keep peace",prompt:"What are we each not saying just to keep things smooth?"},
+{name:"Scorpio",symbol:"♏",dates:"Oct 23–Nov 21",element:"Water",modality:"Fixed",traits:"intense, private, devoted",strength:"brings depth, loyalty, and emotional honesty",watch:"jealousy, secrecy, or all-or-nothing reactions",prompt:"What transparency do we freely agree to, and what privacy stays respected?"},
+{name:"Sagittarius",symbol:"♐",dates:"Nov 22–Dec 21",element:"Fire",modality:"Mutable",traits:"honest, adventurous, optimistic",strength:"brings humor, perspective, and shared adventures",watch:"bluntness or resisting routine/commitments",prompt:"How do we keep freedom and reliability in the same relationship?"},
+{name:"Capricorn",symbol:"♑",dates:"Dec 22–Jan 19",element:"Earth",modality:"Cardinal",traits:"ambitious, dry-humored, dependable",strength:"brings building, patience, and long-term thinking",watch:"work-first habits or hiding feelings",prompt:"How do we protect couple time while building our future?"},
+{name:"Aquarius",symbol:"♒",dates:"Jan 20–Feb 18",element:"Air",modality:"Fixed",traits:"original, principled, independent",strength:"brings friendship, ideas, and respect for individuality",watch:"emotional distance or debating feelings",prompt:"How do we stay close without either of us feeling boxed in?"},
+{name:"Pisces",symbol:"♓",dates:"Feb 19–Mar 20",element:"Water",modality:"Mutable",traits:"empathetic, dreamy, gentle",strength:"brings compassion, imagination, and forgiveness",watch:"avoiding hard truths or absorbing moods",prompt:"How do we stay kind and still be clear about boundaries?"}
+];
+function zodiacByName(name){return zodiacSigns.filter(function(z){return z.name===name;})[0]||null;}
+function zodiacFromDate(month,day){
+ var m=Number(month),d=Number(day); if(!m||!d)return null;
+ var cuts=[[1,19,"Capricorn","Aquarius"],[2,18,"Aquarius","Pisces"],[3,20,"Pisces","Aries"],[4,19,"Aries","Taurus"],[5,20,"Taurus","Gemini"],[6,20,"Gemini","Cancer"],[7,22,"Cancer","Leo"],[8,22,"Leo","Virgo"],[9,22,"Virgo","Libra"],[10,22,"Libra","Scorpio"],[11,21,"Scorpio","Sagittarius"],[12,21,"Sagittarius","Capricorn"]];
+ var c=cuts[m-1]; return zodiacByName(d<=c[1]?c[2]:c[3]);
+}
+function readZodiac(n){
+ var sel=document.getElementById("compatZodiac"+n);
+ var derived=zodiacFromDate((document.getElementById("compatBirthMonth"+n)||{}).value,(document.getElementById("compatBirthDay"+n)||{}).value);
+ if(derived&&sel)sel.value=derived.name;
+ return derived||zodiacByName(sel?sel.value:"");
+}
+function zodiacSection(z1,z2,name1,name2){
+ if(!z1&&!z2)return null;
+ var head="✦ Zodiac compatibility — just for fun";
+ var caveat="Traditional astrology for entertainment and conversation only. It is not scientific, it does not determine compatibility, and it is kept completely separate from the alignment score above — your answers matter, not your signs.";
+ function profile(z,label){return "<b>"+esc(label)+": "+z.symbol+" "+esc(z.name)+"</b> ("+esc(z.dates)+") · "+esc(z.element)+" · "+esc(z.modality)+" — traditionally "+esc(z.traits)+". Strength: "+esc(z.strength)+". Watch-out: "+esc(z.watch)+".";}
+ var lines=[],prompts=[];
+ if(z1)lines.push(profile(z1,name1||"Partner 1"));
+ if(z2)lines.push(profile(z2,name2||"Partner 2"));
+ if(z1&&z2){
+  var pair=[z1.element,z2.element].sort().join("-");
+  var elementNotes={
+   "Fire-Fire":"Fire + Fire: traditionally a high-spark pairing — passion and play come easily; watch competing egos and flare-ups that burn fast.",
+   "Earth-Earth":"Earth + Earth: traditionally steady and sensual — shared routines and loyalty; watch getting stuck or avoiding emotional talks.",
+   "Air-Air":"Air + Air: traditionally mentally electric — conversation flows; watch overthinking feelings instead of feeling them.",
+   "Water-Water":"Water + Water: traditionally deep and intuitive — strong empathy; watch absorbing each other's moods and avoiding hard truths.",
+   "Air-Fire":"Fire + Air: traditionally complementary — air feeds fire, so ideas and enthusiasm build on each other; watch restlessness and finishing what you start together.",
+   "Earth-Water":"Earth + Water: traditionally complementary — water softens earth, earth steadies water; watch one partner carrying all the emotional or practical labor.",
+   "Fire-Water":"Fire + Water: traditionally a steam pairing — intensity and attraction, but direct heat can feel scalding to sensitive feelings; gentleness matters.",
+   "Earth-Fire":"Fire + Earth: traditionally spark meets structure — one inspires, one builds; watch impatience with pace and feeling held back or rushed.",
+   "Air-Earth":"Earth + Air: traditionally practical meets curious — good problem-solving together; watch talking past each other on feelings vs facts.",
+   "Air-Water":"Air + Water: traditionally mind meets heart — imagination and empathy; watch one analyzing what the other needs simply felt and heard."
+  };
+  lines.push(elementNotes[pair]||"");
+  if(z1.modality===z2.modality)lines.push(z1.modality+" + "+z2.modality+": same modality traditionally means similar pacing — "+(z1.modality==="Cardinal"?"both like to start things, so agree who leads when":z1.modality==="Fixed"?"both dig in, so build a fair way to compromise":"both adapt easily, so anchor a few routines you keep")+".");
+  else lines.push(z1.modality+" + "+z2.modality+": different modalities traditionally balance pacing — one starts, one sustains, or one adapts; name who does which instead of assuming.");
+  if(z1.name===z2.name)lines.push("Same sign: traditionally you mirror each other's strengths and blind spots — great understanding, same pitfalls doubled.");
+  prompts.push(z1.prompt); if(z2.prompt!==z1.prompt)prompts.push(z2.prompt);
+  prompts.push("Which of these traditional themes actually sounds like us, and which is just astrology talking?");
+ }else{
+  var z=z1||z2;
+  var complements={Fire:"Air signs (Gemini, Libra, Aquarius) traditionally fan your spark; Earth signs ground it.",Earth:"Water signs (Cancer, Scorpio, Pisces) traditionally soften your steadiness; Fire signs energize it.",Air:"Fire signs (Aries, Leo, Sagittarius) traditionally match your momentum; Earth signs anchor it.",Water:"Earth signs (Taurus, Virgo, Capricorn) traditionally steady your depth; Fire signs warm it."};
+  lines.push(complements[z.element]);
+  prompts.push(z.prompt);
+ }
+ return {head:head,caveat:caveat,lines:lines.filter(Boolean),prompts:prompts,signs:[z1?z1.name:null,z2?z2.name:null]};
+}
 function personForm(n,title){
  var h='<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 6px;font-size:15px">'+title+'</h3>';
  h+='<div class="formrow"><input class="field" id="compatName'+n+'" maxlength="40" placeholder="Name or nickname (optional)" style="flex:1 1 200px">';
  contexts.forEach(function(c){h+='<select class="field" id="compatCtx'+n+'_'+c.id+'" aria-label="'+esc(c.label)+'" style="flex:1 1 200px"><option value="">'+esc(c.label)+'</option>'+c.opts.slice(1).map(function(o){return '<option>'+esc(o)+'</option>';}).join("")+'</select>';});
  h+='</div>';
+ h+='<div class="formrow" style="margin-top:10px"><select class="field" id="compatZodiac'+n+'" aria-label="Zodiac sign (optional, for fun)" style="flex:1 1 220px"><option value="">Zodiac sign (optional, just for fun)</option>'+zodiacSigns.map(function(z){return '<option value="'+z.name+'">'+z.symbol+' '+z.name+' ('+z.dates+')</option>';}).join("")+'</select>';
+ h+='<select class="field" id="compatBirthMonth'+n+'" aria-label="Birth month (optional)" style="flex:1 1 140px"><option value="">Birth month</option>'+["January","February","March","April","May","June","July","August","September","October","November","December"].map(function(m,i){return '<option value="'+(i+1)+'">'+m+'</option>';}).join("")+'</select>';
+ h+='<select class="field" id="compatBirthDay'+n+'" aria-label="Birth day (optional)" style="flex:1 1 110px"><option value="">Day</option>'+Array.from({length:31},function(_,i){return '<option>'+(i+1)+'</option>';}).join("")+'</select></div>';
+ h+='<p class="subtle" style="font-size:12px;line-height:1.55;margin:8px 0 0">Optional zodiac (entertainment only): pick a sign, or birth month + day and we derive the sign here in your browser. No birth date or year is stored or uploaded — only the sign, if you save.</p>';
  dims.forEach(function(d,i){
   h+='<fieldset style="border:0;border-top:1px solid var(--line);margin:14px 0 0;padding:14px 0 0"><legend style="font-size:13px;font-weight:700;padding:0">'+(i+1)+'. '+esc(d.label)+'</legend><p class="subtle" style="margin:6px 0 10px">'+esc(d.q)+'</p>';
   d.opts.forEach(function(o,v){h+='<label style="display:flex;gap:9px;align-items:flex-start;font-size:13px;line-height:1.5;margin:7px 0;color:#c1cee0"><input type="radio" name="compat'+n+'_'+d.id+'" value="'+v+'" style="margin-top:3px"> <span>'+esc(o)+'</span></label>';});
@@ -866,13 +933,13 @@ function renderForms(){
  document.getElementById("compatConsentText").textContent = mode==="solo" ? "I am answering for myself, honestly and voluntarily." : "Both partners agreed to answer for themselves and compare results together.";
 }
 function readPerson(n){
- var p={name:(document.getElementById("compatName"+n)||{}).value||"",context:{},answers:{}};
+ var p={name:(document.getElementById("compatName"+n)||{}).value||"",context:{},answers:{},zodiac:(readZodiac(n)||{}).name||""};
  contexts.forEach(function(c){var el=document.getElementById("compatCtx"+n+"_"+c.id);p.context[c.id]=el?el.value:"";});
  dims.forEach(function(d){var el=document.querySelector('input[name="compat'+n+'_'+d.id+'"]:checked');p.answers[d.id]=(el&&el.value!=="")?Number(el.value):null;});
  return p;
 }
 function fillPerson(n,p){
- if(!p)return; var nm=document.getElementById("compatName"+n); if(nm)nm.value=p.name||"";
+ if(!p)return; var nm=document.getElementById("compatName"+n); if(nm)nm.value=p.name||""; var zs=document.getElementById("compatZodiac"+n); if(zs)zs.value=p.zodiac||"";
  contexts.forEach(function(c){var el=document.getElementById("compatCtx"+n+"_"+c.id);if(el)el.value=(p.context||{})[c.id]||"";});
  dims.forEach(function(d){var v=(p.answers||{})[d.id];var el=document.querySelector('input[name="compat'+n+'_'+d.id+'"][value="'+(v===null||v===undefined?"":v)+'"]');if(el)el.checked=true;});
 }
@@ -921,10 +988,10 @@ function analyze(){
  if(!strengths.length)strengths.push("You showed up and answered honestly — that willingness is itself a strength to build on.");
  if(!friction.length)friction.push("No major friction flags in these answers. Keep checking in; people and life stages change.");
  prompts=prompts.slice(0,6);
- var notes=contextNotes(p1,p2),agree=digitalAgreement(p1,p2);
+ var notes=contextNotes(p1,p2),agree=digitalAgreement(p1,p2); var zod=zodiacSection(zodiacByName(p1.zodiac),p2?zodiacByName(p2.zodiac):null,p1.name||"Partner 1",p2?(p2.name||"Partner 2"):null);
  var title=p2?("Alignment: "+score+"% — a conversation starter, not a grade"):"Your relationship profile";
- var summary=(p2?("Social Watch Compatibility: "+score+"% alignment (conversation starter, not a prediction). "):"Social Watch Compatibility reflection. ")+"Strengths: "+strengths.map(function(s){return s.replace(/<[^>]+>/g,"");}).slice(0,3).join(" ")+" Talk about: "+prompts.slice(0,3).join(" ");
- lastResult={mode:mode,score:score,partner1:p1,partner2:p2,strengths:strengths,friction:friction,prompts:prompts,contextNotes:notes,digitalAgreement:agree,summary:summary,createdAt:new Date().toISOString(),caveat:"Reflective conversation starter only; not scientific, diagnostic, or predictive."};
+ var summary=(p2?("Social Watch Compatibility: "+score+"% alignment (conversation starter, not a prediction). "):"Social Watch Compatibility reflection. ")+"Strengths: "+strengths.map(function(s){return s.replace(/<[^>]+>/g,"");}).slice(0,3).join(" ")+" Talk about: "+prompts.slice(0,3).join(" ")+(zod?(" Zodiac (just for fun, not scientific): "+zod.signs.filter(Boolean).join(" + ")+"."):"");
+ lastResult={mode:mode,score:score,zodiac:zod,partner1:p1,partner2:p2,strengths:strengths,friction:friction,prompts:prompts,contextNotes:notes,digitalAgreement:agree,summary:summary,createdAt:new Date().toISOString(),caveat:"Reflective conversation starter only; not scientific, diagnostic, or predictive."};
  function list(items){return "<ul style='line-height:1.7;font-size:13px;color:#c1cee0;margin:8px 0;padding-left:20px'>"+items.map(function(i){return "<li>"+i+"</li>";}).join("")+"</ul>";}
  out.innerHTML="<div class='notice'><span>♡</span><div><b>"+esc(title)+"</b><br>Based on "+answered.length+" answered areas. Differences are not deal-breakers — unnamed differences are what cause trouble.</div></div>"
   +"<h3 style='font-size:15px'>Strengths</h3>"+list(strengths)
@@ -932,6 +999,7 @@ function analyze(){
   +(notes.length?"<h3 style='font-size:15px'>Age, life stage &amp; background — in context</h3>"+list(notes.map(esc)):"")
   +"<h3 style='font-size:15px'>Conversation prompts</h3>"+list(prompts.map(esc))
   +"<h3 style='font-size:15px'>Suggested digital-boundaries agreement</h3>"+list(agree.map(esc))
+  +(zod?"<h3 style='font-size:15px'>"+esc(zod.head)+"</h3><p class='subtle' style='line-height:1.6'>"+esc(zod.caveat)+"</p>"+list(zod.lines)+"<h4 style='font-size:13px;margin:10px 0 0'>Zodiac conversation prompts</h4>"+list(zod.prompts.map(esc)):"")
   +"<p class='subtle' style='line-height:1.6'>If conflict feels unsafe, controlling, or frightening, this quiz is not the right tool — consider a trusted person, counselor, or local support service.</p>";
  out.scrollIntoView({behavior:"smooth",block:"start"});
 }

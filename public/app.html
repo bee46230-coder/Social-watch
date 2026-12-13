@@ -406,7 +406,9 @@ document.getElementById("linkedinRefresh")?.addEventListener("click",loadLinkedI
 async function loadSnapchatAccounts(){
  const box=document.getElementById("snapchatAccounts"),msg=document.getElementById("snapchatMessage");
  if(!box)return;
- if(!signedInUser){box.className="empty";box.textContent="Sign in to view your Snapchat connection.";snapConnectionCount=0;updateConnectionStat();return;}
+ const connectBtn=document.getElementById("snapchatConnect");
+ if(!signedInUser){box.className="empty";box.textContent="You are not signed in to Social Watch in this browser, so no Snapchat connection can show here yet.";if(connectBtn)connectBtn.textContent="Sign in to connect Snapchat";if(msg&&msg.textContent.includes("authorization completed"))msg.textContent="Snapchat approved the connection, but you are not signed in to Social Watch in this browser. Sign in with the same email you used before, then your Snapchat connection will show here.";else if(msg&&!msg.textContent.includes("Sign in"))msg.textContent="Sign in to Social Watch first, then connect Snapchat. Snapchat approval alone does not create a Social Watch account.";snapConnectionCount=0;updateConnectionStat();return;}
+ if(connectBtn)connectBtn.textContent="Connect Snapchat";
  box.className="";box.textContent="Loading Snapchat connection…";
  try{
   const d=await api("/connections/snapchat/accounts");
@@ -462,6 +464,7 @@ async function refreshAccount(){
   document.getElementById("accountBtn").textContent=emailAuthEnabled?"Sign in":"Sign-in setup pending";
   document.getElementById("accountBtn").disabled=!emailAuthEnabled;
   renderLocalAlerts();
+  loadSnapchatAccounts();
   return;
  }
  await Promise.allSettled([loadAlerts(),loadPipedreamApps(),loadPipedreamAccounts(),loadTikTokAccounts(),loadYouTubeAccounts(),loadMetaAccounts(),loadLinkedInAccounts(),loadSnapchatAccounts()]);
@@ -549,8 +552,10 @@ if(snapStatus==="connected"){
  history.replaceState({},"",location.pathname+"?view=connections");
 }else if(snapStatus==="error"){
  const msg=document.getElementById("snapchatMessage");
- if(msg)msg.textContent=initialParams.get("reason")||"Snapchat authorization was cancelled or failed. Please try Connect Snapchat again.";
+ const reason=initialParams.get("reason")||"Snapchat authorization was cancelled or failed. Please try Connect Snapchat again.";
+ if(msg)msg.textContent=reason;
  history.replaceState({},"",location.pathname+"?view=connections");
+ if(reason.toLowerCase().includes("sign in")){authOpen();authMessage.textContent="Sign in to Social Watch first, then click Connect Snapchat again. Snapchat approval alone does not create a Social Watch account.";}
 }
 
 checkHealth().then(refreshAccount);

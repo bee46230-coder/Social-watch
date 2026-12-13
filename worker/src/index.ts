@@ -656,6 +656,11 @@ async function snapchatRevokeAllConnections(env:Env,userId:string){
  }
  return {configured:snapchatConfigured(env),revoked};
 }
+// Best-effort audit trail for Snapchat connect attempts (no codes/secrets),
+// so failures are diagnosable from the account export instead of guessing.
+async function snapchatAudit(env:Env,userId:string|null,action:string,meta:any){
+ try{await env.DB.prepare("INSERT INTO audit_events(id,actor_user_id,action,target_type,metadata_json) VALUES(?,?,?,'snapchat',?)").bind(id(),userId,action,JSON.stringify(meta||{})).run();}catch{}
+}
 async function snapchatStart(req:Request,env:Env,u:URL,user:any){
  const backOrigin=safeAppOrigin(u.origin,env);
  if(!user)return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Sign in first, then connect Snapchat."),302);
@@ -676,6 +681,7 @@ async function snapchatStart(req:Request,env:Env,u:URL,user:any){
  auth.searchParams.set("state",state);
  auth.searchParams.set("code_challenge",challenge);
  auth.searchParams.set("code_challenge_method","S256");
+ await snapchatAudit(env,String(user.id),"snapchat_connect_started",{origin:backOrigin});
  const headers=new Headers({location:auth.toString(),"cache-control":"no-store"});
  headers.append("set-cookie","sw_snapchat_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u));
  headers.append("set-cookie","sw_snapchat_verifier="+verifier+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u));
@@ -704,7 +710,7 @@ async function snapchatCallback(req:Request,env:Env,u:URL){
   const stateCookie=cookie(req,"sw_snapchat_state");
   verifier=cookie(req,"sw_snapchat_verifier");
   const [payload,sig]=state.split(".");
-  if(!stateCookie||state!==stateCookie||!verifier||!payload||!sig||sig!==await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload))return fail(fallbackOrigin,"Snapchat security check expired (the sign-in handoff lost its session). Please click Connect Snapchat again in this same browser.");
+  if(!stateCookie||state!==stateCookie||!verifier||!payload||!sig||sig!==await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload)){await snapchatAudit(env,null,"snapchat_callback_state_unmatched",{has_code:Boolean(code),has_error:Boolean(errParam)});return fail(fallbackOrigin,"Snapchat security check expired (the sign-in handoff lost its session). Please click Connect Snapchat again in this same browser.");}
   try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid Snapchat state payload.");}
   if(Number(parsed?.exp||0)<unix())return fail(safeAppOrigin(String(parsed?.o||""),env),"Snapchat sign-in timed out. Please try again.");
  }
@@ -716,7 +722,7 @@ async function snapchatCallback(req:Request,env:Env,u:URL){
  try{
   const tr=await fetch("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:env.SNAPCHAT_CLIENT_ID||"",client_secret:env.SNAPCHAT_CLIENT_SECRET||"",code_verifier:verifier})});
   td=await tr.json().catch(()=>({}));
-  if(!tr.ok||!td.access_token){console.error("snapchat token exchange failed",tr.status,td?.error||"");return fail(backOrigin,"Snapchat approved the connection but Social Watch could not finish it: "+String(td.error_description||td.error||("token error "+tr.status))+". Click Connect Snapchat again; if it repeats, the saved Snapchat secret in Cloudflare may not match the Snap app.");}
+  if(!tr.ok||!td.access_token){console.error("snapchat token exchange failed",tr.status,td?.error||"");await snapchatAudit(env,String(parsed.u),"snapchat_token_exchange_failed",{status:tr.status,error:String(td?.error||"")});return fail(backOrigin,"Snapchat approved the connection but Social Watch could not finish it: "+String(td.error_description||td.error||("token error "+tr.status))+". Click Connect Snapchat again; if it repeats, the saved Snapchat secret in Cloudflare may not match the Snap app.");}
  }catch(e){console.error("snapchat token exchange exception",e);return fail(backOrigin,"Snapchat approved the connection but the token exchange failed. Please click Connect Snapchat again.");}
  let profile:any=null;
  try{profile=await snapchatProfile(String(td.access_token))}catch{profile=null;}
@@ -726,7 +732,8 @@ async function snapchatCallback(req:Request,env:Env,u:URL){
  try{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='snapchat' AND status='active'").bind(String(parsed.u)).run();
   await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"snapchat",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{})).run();
- }catch(e){console.error("snapchat connection save failed",e);return fail(backOrigin,"Snapchat approved the connection but Social Watch could not save it. Please click Connect Snapchat again.");}
+ }catch(e){console.error("snapchat connection save failed",e);await snapchatAudit(env,String(parsed.u),"snapchat_connection_save_failed",{});return fail(backOrigin,"Snapchat approved the connection but Social Watch could not save it. Please click Connect Snapchat again.");}
+ await snapchatAudit(env,String(parsed.u),"snapchat_connected",{profile_found:Boolean(profile)});
  return new Response(null,{status:302,headers:clearCookies(new Headers({location:backOrigin+"/app?view=connections&snapchat=connected","cache-control":"no-store"}))});
 }
 

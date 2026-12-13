@@ -619,16 +619,30 @@ const snapchatScopes=(env:Env)=>(env.SNAPCHAT_SCOPES||"https://auth.snapchat.com
 const snapchatRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/snapchat/callback";
 const b64uBytes=(b:Uint8Array)=>btoa(String.fromCharCode(...b)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
 async function snapchatProfile(accessToken:string){
- const r=await fetch("https://kit.snapchat.com/v1/me",{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},body:JSON.stringify({query:"{me{displayName externalId bitmoji{avatar}}}"})});
- const d:any=await r.json().catch(()=>({}));
- const me=d?.data?.me;
- if(!r.ok||!me)throw new Error("Snapchat profile lookup failed ("+r.status+").");
- return {
-  snapchat_id:String(me.externalId||""),
-  name:String(me.displayName||""),
-  picture_url:String(me.bitmoji?.avatar||""),
-  fetched_at:new Date().toISOString()
- };
+ let lastStatus=0;
+ for(const host of ["https://kit.snapchat.com/v1/me","https://api.snapkit.com/v1/me"]){
+  try{
+   const r=await fetch(host,{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},body:JSON.stringify({query:"{me{displayName externalId bitmoji{avatar}}}"})});
+   lastStatus=r.status;
+   const d:any=await r.json().catch(()=>({}));
+   const me=d?.data?.me||d?.me||d?.data||null;
+   if(r.ok&&me&&(me.displayName||me.display_name||me.externalId||me.externalID||me.external_id)){
+    return {
+     snapchat_id:String(me.externalId||me.externalID||me.external_id||""),
+     name:String(me.displayName||me.display_name||""),
+     picture_url:String(me.bitmoji?.avatar||me.bitmoji?.avatarUrl||me.bitmoji?.twoDAvatarUrl||me.avatar||""),
+     fetched_at:new Date().toISOString()
+    };
+   }
+  }catch{/* try fallback host */}
+ }
+ throw new Error("Snapchat profile lookup failed ("+lastStatus+").");
+}
+// Server-side OAuth state: the callback must not depend on cookies surviving
+// the Snapchat app/browser handoff on mobile. State nonce + PKCE verifier
+// (encrypted) are stored in D1 for 10 minutes, one-time use.
+async function snapchatStateTable(env:Env){
+ await env.DB.prepare("CREATE TABLE IF NOT EXISTS oauth_states(state_hash TEXT PRIMARY KEY,provider TEXT NOT NULL,user_id TEXT NOT NULL,origin TEXT NOT NULL,verifier_ciphertext TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();
 }
 // Snapchat documents no server token-revocation endpoint for Login Kit;
 // disconnect clears Social Watch's stored token, and the user can also
@@ -646,10 +660,13 @@ async function snapchatStart(req:Request,env:Env,u:URL,user:any){
  const backOrigin=safeAppOrigin(u.origin,env);
  if(!user)return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Sign in first, then connect Snapchat."),302);
  if(!snapchatConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Snapchat app keys are not saved in Cloudflare yet. The Snap developer app still needs to be created and its keys added."),302);
- const payload=b64u(JSON.stringify({u:user.id,o:backOrigin,n:id(),exp:unix()+600}));
- const sig=await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload);
- const state=payload+"."+sig;
+ const state=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));
  const verifier=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));
+ try{
+  await snapchatStateTable(env);
+  await env.DB.prepare("DELETE FROM oauth_states WHERE expires_at<?").bind(unix()).run();
+  await env.DB.prepare("INSERT INTO oauth_states(state_hash,provider,user_id,origin,verifier_ciphertext,expires_at) VALUES(?,?,?,?,?,?)").bind(await digest("snapchat-state:"+state),"snapchat",String(user.id),backOrigin,await encryptToken(env.SNAPCHAT_CLIENT_SECRET||"",verifier),unix()+600).run();
+ }catch(e){console.error("snapchat start state store failed",e);return Response.redirect(backOrigin+"/app?view=connections&snapchat=error&reason="+encodeURIComponent("Could not start Snapchat sign-in (state store failed). Please try again."),302);}
  const challenge=b64uBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));
  const auth=new URL("https://accounts.snapchat.com/accounts/oauth2/auth");
  auth.searchParams.set("response_type","code");
@@ -672,27 +689,44 @@ async function snapchatCallback(req:Request,env:Env,u:URL){
  const errParam=u.searchParams.get("error_description")||u.searchParams.get("error");
  const code=u.searchParams.get("code")||"";
  const state=u.searchParams.get("state")||"";
- const stateCookie=cookie(req,"sw_snapchat_state");
- const verifier=cookie(req,"sw_snapchat_verifier");
- if(!state||!stateCookie||state!==stateCookie||!verifier)return fail(fallbackOrigin,"Snapchat security check expired. Please click Connect Snapchat again.");
- const [payload,sig]=state.split(".");
- if(!payload||!sig)return fail(fallbackOrigin,"Invalid Snapchat state.");
- if(sig!==await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload))return fail(fallbackOrigin,"Invalid Snapchat signature.");
- let parsed:any;try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid Snapchat state payload.");}
+ if(!state)return fail(fallbackOrigin,"Snapchat security check expired. Please click Connect Snapchat again.");
+ let parsed:any=null,verifier="";
+ try{
+  await snapchatStateTable(env);
+  const row=await env.DB.prepare("SELECT user_id,origin,verifier_ciphertext,expires_at FROM oauth_states WHERE state_hash=? AND provider='snapchat'").bind(await digest("snapchat-state:"+state)).first<any>();
+  if(row){
+   await env.DB.prepare("DELETE FROM oauth_states WHERE state_hash=?").bind(await digest("snapchat-state:"+state)).run();
+   if(Number(row.expires_at||0)>=unix()){parsed={u:row.user_id,o:row.origin};verifier=await decryptToken(env.SNAPCHAT_CLIENT_SECRET||"",String(row.verifier_ciphertext||""));}
+  }
+ }catch(e){console.error("snapchat callback state lookup failed",e);}
+ if(!parsed){
+  // Legacy cookie fallback for flows started before server-side state.
+  const stateCookie=cookie(req,"sw_snapchat_state");
+  verifier=cookie(req,"sw_snapchat_verifier");
+  const [payload,sig]=state.split(".");
+  if(!stateCookie||state!==stateCookie||!verifier||!payload||!sig||sig!==await hmacHex(env.SNAPCHAT_CLIENT_SECRET||"",payload))return fail(fallbackOrigin,"Snapchat security check expired (the sign-in handoff lost its session). Please click Connect Snapchat again in this same browser.");
+  try{parsed=JSON.parse(unb64u(payload))}catch{return fail(fallbackOrigin,"Invalid Snapchat state payload.");}
+  if(Number(parsed?.exp||0)<unix())return fail(safeAppOrigin(String(parsed?.o||""),env),"Snapchat sign-in timed out. Please try again.");
+ }
  const backOrigin=safeAppOrigin(String(parsed?.o||""),env);
- if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"Snapchat sign-in timed out. Please try again.");
+ if(!parsed?.u||!verifier)return fail(backOrigin,"Snapchat security check expired. Please click Connect Snapchat again.");
  if(errParam)return fail(backOrigin,String(errParam));
  if(!code)return fail(backOrigin,"Snapchat did not return an authorization code.");
- const tr=await fetch("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:env.SNAPCHAT_CLIENT_ID||"",client_secret:env.SNAPCHAT_CLIENT_SECRET||"",code_verifier:verifier})});
- const td:any=await tr.json().catch(()=>({}));
- if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("Snapchat token error ("+tr.status+")")));
+ let td:any={};
+ try{
+  const tr=await fetch("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:env.SNAPCHAT_CLIENT_ID||"",client_secret:env.SNAPCHAT_CLIENT_SECRET||"",code_verifier:verifier})});
+  td=await tr.json().catch(()=>({}));
+  if(!tr.ok||!td.access_token){console.error("snapchat token exchange failed",tr.status,td?.error||"");return fail(backOrigin,"Snapchat approved the connection but Social Watch could not finish it: "+String(td.error_description||td.error||("token error "+tr.status))+". Click Connect Snapchat again; if it repeats, the saved Snapchat secret in Cloudflare may not match the Snap app.");}
+ }catch(e){console.error("snapchat token exchange exception",e);return fail(backOrigin,"Snapchat approved the connection but the token exchange failed. Please click Connect Snapchat again.");}
  let profile:any=null;
  try{profile=await snapchatProfile(String(td.access_token))}catch{profile=null;}
  const subject=profile?.name?String(profile.name)+(profile.snapchat_id?" ("+profile.snapchat_id+")":""):(profile?.snapchat_id||"Snapchat account");
  const scopes=String(td.scope||snapchatScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);
  const encrypted=await encryptToken(env.SNAPCHAT_CLIENT_SECRET||"",JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",snapchat_id:profile?.snapchat_id||"",expires_at:unix()+Number(td.expires_in||0)}));
- await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='snapchat' AND status='active'").bind(String(parsed.u)).run();
- await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"snapchat",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{})).run();
+ try{
+  await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='snapchat' AND status='active'").bind(String(parsed.u)).run();
+  await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"snapchat",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{})).run();
+ }catch(e){console.error("snapchat connection save failed",e);return fail(backOrigin,"Snapchat approved the connection but Social Watch could not save it. Please click Connect Snapchat again.");}
  return new Response(null,{status:302,headers:clearCookies(new Headers({location:backOrigin+"/app?view=connections&snapchat=connected","cache-control":"no-store"}))});
 }
 
@@ -847,7 +881,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
      if(parsed?.access_token){
       const profile=await linkedinProfile(String(parsed.access_token));
       metadata=profile;
-      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='linkedin'").bind(JSON.stringify(profile),r.id,user.id).run();
+      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='linkedin'").bind(JSON.stringify(metadata),r.id,user.id).run();
      }
     }catch(e){statsError=e instanceof Error?e.message:"Could not refresh LinkedIn profile details.";}
    }
@@ -880,8 +914,8 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
      const parsed=JSON.parse(await decryptToken(env.SNAPCHAT_CLIENT_SECRET||"",String(r.token_ciphertext)));
      if(parsed?.access_token){
       const profile=await snapchatProfile(String(parsed.access_token));
-      metadata=profile;
-      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='snapchat'").bind(JSON.stringify(profile),r.id,user.id).run();
+      if(profile.name||profile.snapchat_id)metadata={...metadata,...profile,name:profile.name||metadata.name||"",snapchat_id:profile.snapchat_id||metadata.snapchat_id||"",picture_url:profile.picture_url||metadata.picture_url||""};
+      await env.DB.prepare("UPDATE social_connections SET metadata_json=?,last_sync_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND user_id=? AND provider='snapchat'").bind(JSON.stringify(metadata),r.id,user.id).run();
      }
     }catch(e){statsError=e instanceof Error?e.message:"Could not refresh Snapchat profile details.";}
    }

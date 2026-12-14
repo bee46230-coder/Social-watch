@@ -1232,7 +1232,11 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
  if(u.pathname==="/api/billing/checkout"&&req.method==="POST"){
   if(!user)return json({error:"unauthorized"},401,allowed);
   if(env.BILLING_ENABLED!=="true"||!env.STRIPE_SECRET_KEY||!env.STRIPE_PRICE_ID)return json({error:"billing_not_configured",message:"Checkout opening soon — finishing Stripe setup. Premium is $9.99/month with a 3-day trial once enabled."},503,allowed);
-  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/app?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/app?billing=cancel","customer_email":user.email});
+  const body:any=await req.json().catch(()=>({}));
+  // Promoter referral: sanitize ?ref= code captured client-side (alphanumeric, - and _, max 32).
+  const ref=String(body?.ref||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);
+  const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","allow_promotion_codes":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/app?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/app?billing=cancel","customer_email":user.email});
+  if(ref){form.set("metadata[ref]",ref);form.set("subscription_data[metadata][ref]",ref);}
   const res=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
   const data:any=await res.json();if(!res.ok)return json({error:"checkout_unavailable",detail:data.error?.message||"Stripe rejected checkout"},502,allowed);
   return json({url:data.url},200,allowed);

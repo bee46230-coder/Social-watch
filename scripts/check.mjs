@@ -24,7 +24,7 @@ const routeFile = {
   "/tiktok-ads": "tiktok-ads.html", "/investigations": "investigations.html",
   "/photo-compare": "photo-compare.html", "/public-footprint": "public-footprint.html",
   "/dating-export": "dating-export.html", "/compatibility": "compatibility.html",
-  "/advisor": "advisor.html",
+  "/advisor": "advisor.html", "/partners": "partners.html", "/resources": "resources.html",
   "/guides": "guides.html",
   "/guides/rebuild-trust-after-social-media-secrecy": "guide-rebuild-trust-after-social-media-secrecy.html",
   "/guides/social-media-boundaries-checklist-couples": "guide-social-media-boundaries-checklist-couples.html",
@@ -136,5 +136,18 @@ for (const needle of ["isPremium", "FREE_LIMITS", "/api/premium/report", "premiu
 const wrangler = readFileSync(join(root, "worker/wrangler.jsonc"), "utf8");
 if (!wrangler.includes("price_1UmJ596V7DohW13jfeZuzQU3")) fail("wrangler STRIPE_PRICE_ID is not the $9.99 price");
 ok("premium billing UI, entitlements, price present");
+// 7. Promoter referral tracking + partners/resources pages.
+for (const [file, needles] of [["partners.html", ["30%", "12", "$20", "30-day", "bee46230@gmail.com", "self-referral", "FTC"]],
+                               ["resources.html", ["no paid links", "no affiliate links"]],
+                               ["index.html", ["sw_ref", "/partners", "/resources"]],
+                               ["app.html", ["sw_ref", "ref:ref"]]]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  for (const needle of needles) if (!text.includes(needle)) fail(`public/${file} missing ${needle}`);
+}
+for (const needle of ["allow_promotion_codes", "metadata[ref]", "subscription_data[metadata][ref]", '"client_reference_id":user.id']) {
+  if (!workerText.includes(needle)) fail(`worker missing ${needle}`);
+}
+if (!sitemap.includes("/partners") || !sitemap.includes("/resources")) fail("sitemap missing partners/resources");
+ok("promoter referral tracking, partners and resources pages present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");

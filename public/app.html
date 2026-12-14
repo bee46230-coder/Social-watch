@@ -869,7 +869,10 @@ file.addEventListener("change",function(){
  }
  up.addEventListener("click",async function(){
   up.disabled=true;msg.textContent="Opening secure Stripe checkout…";
-  try{var r=await fetch("/api/billing/checkout",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:"{}"});
+  try{var ref="";try{var exp=Number(localStorage.getItem("sw_ref_exp")||0);if(exp>Date.now())ref=String(localStorage.getItem("sw_ref")||"");}catch(e){}
+   if(!ref){var m=document.cookie.match(/(?:^|; )sw_ref=([^;]*)/);if(m)ref=decodeURIComponent(m[1]);}
+   ref=ref.replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);
+   var r=await fetch("/api/billing/checkout",{method:"POST",credentials:"include",headers:{"content-type":"application/json"},body:JSON.stringify(ref?{ref:ref}:{})});
    var d=await r.json().catch(function(){return{}});
    if(r.ok&&d.url){location.href=d.url;return;}
    msg.textContent=d.message||"Checkout is temporarily unavailable.";up.disabled=false;
@@ -1232,5 +1235,14 @@ try{var saved=JSON.parse(localStorage.getItem("sw_compatibility")||"null");
  input.addEventListener("keydown",function(e){if(e.key==="Enter"&&(e.metaKey||e.ctrlKey))ask();});
 })();
 
+</script>
+<script>
+// Promoter referral capture: ?ref=NAME stored 30 days (localStorage + cookie).
+(function(){try{var raw=new URLSearchParams(location.search).get("ref");if(!raw)return;
+var ref=String(raw).replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);if(!ref)return;
+var exp=Date.now()+30*24*60*60*1000;
+try{localStorage.setItem("sw_ref",ref);localStorage.setItem("sw_ref_exp",String(exp));}catch(e){}
+document.cookie="sw_ref="+encodeURIComponent(ref)+"; Max-Age=2592000; Path=/; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");
+}catch(e){}})();
 </script>
 </body></html>

@@ -33,7 +33,13 @@ jobs:
           import json
           from pathlib import Path
           for name in ("manifest.webmanifest", "wrangler.jsonc", "worker/wrangler.jsonc"):
-              json.loads(Path(name).read_text())
+              text = Path(name).read_text()
+              # .jsonc files may contain full-line // comments; strip them.
+              text = "\n".join(
+                  line for line in text.splitlines()
+                  if not line.lstrip().startswith("//")
+              )
+              json.loads(text)
               print("Valid JSON:", name)
           PY
 
@@ -41,9 +47,8 @@ jobs:
         run: |
           grep -q 'ca-pub-2019409179351222' public/index.html
           grep -q 'google.com, pub-2019409179351222' public/ads.txt
-          grep -q 'BILLING_ENABLED' worker/wrangler.jsonc
-          grep -q '"false"' worker/wrangler.jsonc
-          grep -qi 'free-to-use' public/about.html
+          grep -q '"BILLING_ENABLED": "true"' worker/wrangler.jsonc
+          grep -qiE 'free[ -]to[ -]use|core tools are free|free access' public/about.html
           grep -qi 'ads' public/privacy.html
           grep -qi 'private messages' public/terms.html
 

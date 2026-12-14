@@ -184,3 +184,9 @@ Checked 2026-12-13: none of these offer a public OAuth flow or developer/partner
 Legitimate route shipped instead: **own-data export import**. Each partner requests their own export from the app (e.g. Tinder Manage My Account → Download My Information; the ZIP may include profile, preferences, photos, messaging and swipe/match activity per Tinder Help) and may willingly share the JSON. Social Watch summarizes it client-side only (activity/message counts and date ranges, no message bodies, no upload or server storage).
 
 An official integration would require a written partnership/API agreement directly with Match Group (Tinder/Hinge/Match/OkCupid), Bumble Inc., or the relevant operator, including their app review, permitted scopes, data-handling terms, and user-consent flow. Until such an agreement exists, do not claim dating apps are "connected", "integrated", or "monitored".
+
+
+## X and Reddit OAuth — code ready, keys/permission pending (2026-12-13)
+
+- X: OAuth2 PKCE implemented, scopes `tweet.read users.read offline.access`, redirect `https://www.socialwatch.net/api/connections/x/callback`, endpoints start/callback/accounts/DELETE, encrypted tokens, server-side oauth_states, health `x_configured`. Required Cloudflare secrets: `X_CLIENT_ID`, `X_CLIENT_SECRET` (optional `X_SCOPES`). Not live until keys configured and a real connect is tested; X API profile/data may require paid credits/app approval — profile errors are shown honestly.
+- Reddit: OAuth2 implemented, scope `identity`, redirect `https://www.socialwatch.net/api/connections/reddit/callback`, endpoints start/callback/accounts/DELETE, encrypted tokens, server-side oauth_states, health `reddit_configured`. Required Cloudflare secrets: `REDDIT_CLIENT_ID`, `REDDIT_CLIENT_SECRET` (optional `REDDIT_SCOPES`, `REDDIT_USER_AGENT`). Not for public/commercial use until Reddit grants written commercial permission/contract and a real connect is tested.

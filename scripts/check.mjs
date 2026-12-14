@@ -138,7 +138,7 @@ if (!wrangler.includes("price_1UmJ596V7DohW13jfeZuzQU3")) fail("wrangler STRIPE_
 ok("premium billing UI, entitlements, price present");
 // 7. Promoter referral tracking + partners/resources pages.
 for (const [file, needles] of [["partners.html", ["30%", "12", "$20", "30-day", "bee46230@gmail.com", "self-referral", "FTC"]],
-                               ["resources.html", ["no paid links", "no affiliate links"]],
+                               ["resources.html", ["Affiliate disclosure", "go.online-therapy.com/aff_c?offer_id=2", "aff_id=6513", "sponsored nofollow noopener", "at no extra cost to you"]],
                                ["index.html", ["sw_ref", "/partners", "/resources"]],
                                ["app.html", ["sw_ref", "ref:ref"]]]) {
   const text = readFileSync(join(root, "public", file), "utf8");

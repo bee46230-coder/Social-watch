@@ -34,7 +34,11 @@
 @media(max-width:820px){.hero{grid-template-columns:1fr;gap:28px;padding-top:55px}.hero-panel{max-width:620px}.cards{grid-template-columns:1fr 1fr}.nav{gap:12px}.nav a{font-size:12px}}
 @media(max-width:560px){.wrap{width:min(100% - 28px,1120px)}.sitehead{align-items:flex-start;flex-direction:column;gap:15px}.nav{width:100%;gap:14px}.nav .navcta{padding:8px 11px}.hero{padding:42px 0}.hero p{font-size:16px}.cards,.split{grid-template-columns:1fr}.section{padding:42px 0}.hero-panel{padding:18px}.footrow{flex-direction:column}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+.leadform{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}.leadform input[type=email]{flex:1 1 260px;padding:14px 16px;border-radius:12px;border:1px solid #3a526f;background:#0d192a;color:#fff;font-size:15px}.leadform button{padding:14px 20px;border-radius:12px;border:0;background:linear-gradient(110deg,var(--cyan),#a8b8ff);color:#081522;font-weight:900;cursor:pointer}.leadconsent{display:flex;gap:9px;align-items:flex-start;color:var(--muted);font-size:13px;margin-top:12px;max-width:640px}.hp{position:absolute;left:-9999px}
 </style>
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is Social Watch free?","acceptedAnswer":{"@type":"Answer","text":"Core tools are free with no signup for the compatibility quiz and photo compare. Premium is $9.99/month after a 3-day trial for unlimited records and report export; cancel anytime."}},{"@type":"Question","name":"Does Social Watch use facial recognition or secretly monitor a partner?","acceptedAnswer":{"@type":"Answer","text":"No. Social Watch is consent-based, does not use facial recognition or biometric identification, and each person connects only their own accounts willingly and can disconnect anytime."}},{"@type":"Question","name":"What is the compatibility quiz?","acceptedAnswer":{"@type":"Answer","text":"A free 2-minute reflective quiz for couples, friends, or family covering age and life stage, mindset, and background, with strengths, friction areas, conversation prompts, and deep zodiac for fun. It is a conversation starter, not a prediction."}}]}
+</script>
 <link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/icon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"></head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -110,9 +114,20 @@
 </div>
 </div>
 </section>
+<section class="section" id="updates"><div class="wrap">
+<div class="eyebrow">Free · 2-minute start</div><h2>Get the free Digital Boundaries Starter + launch updates</h2>
+<p class="lead">One short email when something genuinely useful ships: new free tools, provider approvals (TikTok, Snapchat, Reddit), and Premium founding-member offers. No spam, no selling your email, unsubscribe anytime. Prefer to just try it? <a href="/app#compatibility" style="color:var(--cyan);font-weight:800">Take the free Compatibility quiz first →</a></p>
+<form class="leadform" id="leadForm" novalidate>
+<input type="email" id="leadEmail" name="email" placeholder="you@example.com" autocomplete="email" required aria-label="Email address">
+<input class="hp" type="text" id="leadWebsite" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+<button type="submit">Email me updates</button>
+</form>
+<label class="leadconsent"><input type="checkbox" id="leadConsent" style="margin-top:3px"> <span>Yes, email me occasional Social Watch updates. I can unsubscribe anytime. See <a href="/privacy" style="color:var(--cyan)">Privacy</a>.</span></label>
+<p id="leadMsg" role="status" style="color:var(--green);font-weight:700"></p>
+</div></section>
 <section class="section" id="pricing">
 <div class="wrap">
-<div class="eyebrow">Pricing</div><h2>Free tools. Premium when you need more room.</h2>
+<div class="eyebrow">Pricing</div><h2>Free tools. Premium = unlimited records + your printable report.</h2><p class="lead">One clear upgrade: keep unlimited reminders/records and export a printable Premium report. Everything else — quiz, photo compare, footprint, advisor, disconnect, deletion — stays free.</p>
 <div class="cards">
 <article class="card resource"><h3>Free — $0</h3><p>Photo Compare, reverse-image links, Public Footprint Check, Known Connections, dating export import, and connecting your own configured accounts (YouTube, LinkedIn, X). Up to 5 reminders and 10 observations / evidence records.</p><a href="/app">Open the free workspace →</a></article>
 <article class="card resource"><h3>Premium — $9.99/month <span style="color:#f1c77e;font-size:11px;letter-spacing:.08em">★ EXCLUSIVE</span></h3><p>3-day free trial, then $9.99/month unless cancelled. <b>Exclusive to Premium:</b> unlimited reminders, observations, and evidence records, plus Premium report export (printable HTML or JSON). Cancel anytime in the billing portal; taxes may apply.</p><a href="/app?view=billing">See Free vs Premium →</a></article>
@@ -162,5 +177,17 @@ var exp=Date.now()+30*24*60*60*1000;
 try{localStorage.setItem("sw_ref",ref);localStorage.setItem("sw_ref_exp",String(exp));}catch(e){}
 document.cookie="sw_ref="+encodeURIComponent(ref)+"; Max-Age=2592000; Path=/; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");
 }catch(e){}})();
+</script>
+<script>
+(function(){var f=document.getElementById("leadForm");if(!f)return;
+f.addEventListener("submit",function(e){e.preventDefault();
+var email=document.getElementById("leadEmail").value.trim(),consent=document.getElementById("leadConsent").checked,msg=document.getElementById("leadMsg");
+if(!consent){msg.textContent="Please tick the consent box first.";return;}
+msg.textContent="Saving…";
+fetch("/api/leads",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({email:email,consent:true,source:"homepage",website:document.getElementById("leadWebsite").value})})
+.then(function(r){return r.json().then(function(d){return{ok:r.ok,d:d};});})
+.then(function(x){msg.textContent=x.d.message||(x.ok?"You're on the list.":"Could not save — check your email and try again.");if(x.ok)f.reset();})
+.catch(function(){msg.textContent="Could not save right now — please try again in a moment.";});
+});})();
 </script>
 </body></html>

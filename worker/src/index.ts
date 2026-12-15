@@ -845,6 +845,27 @@ async function advisor(req:Request,env:Env,origin:string,user:any){
   return json({ok:true,reply,engine:"workers-ai",model:ADVISOR_MODEL,disclaimer:"Ask Social Watch cannot determine whether someone is cheating or predict a relationship outcome. It reviews what you share and suggests next steps."},200,origin);
  }catch{return json({error:"advisor_unavailable",fallback:true,message:"The AI advisor is unavailable right now (free daily AI allowance may be used up)."},503,origin);}
 }
+// Email capture: opt-in updates list in D1. No sale of data; unsubscribe anytime.
+async function leadsTable(env:Env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS email_leads(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,source TEXT NOT NULL DEFAULT 'homepage',consent_at TEXT NOT NULL,created_at TEXT NOT NULL,unsubscribed_at TEXT)").run();}
+async function leads(req:Request,env:Env,origin:string){
+ let body:any={};try{body=await req.json();}catch{return json({error:"invalid_json"},400,origin);}
+ if(body.website)return json({ok:true},200,origin); // honeypot: silently accept bots
+ const email=String(body.email||"").trim().toLowerCase();
+ const source=String(body.source||"homepage").replace(/[^a-z0-9_-]/gi,"").slice(0,40)||"homepage";
+ if(body.consent!==true)return json({error:"consent_required",message:"Please tick the consent box so we can email you updates."},400,origin);
+ if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return json({error:"invalid_email",message:"Enter a valid email address."},400,origin);
+ await leadsTable(env);const now=new Date().toISOString();
+ await env.DB.prepare("INSERT INTO email_leads(id,email,source,consent_at,created_at,unsubscribed_at) VALUES(?,?,?,?,?,NULL) ON CONFLICT(email) DO UPDATE SET source=excluded.source,consent_at=excluded.consent_at,unsubscribed_at=NULL").bind(id(),email,source,now,now).run();
+ return json({ok:true,message:"You're on the list. Occasional updates only — unsubscribe anytime."},200,origin);
+}
+async function leadUnsubscribe(req:Request,env:Env,origin:string){
+ let body:any={};try{body=await req.json();}catch{return json({error:"invalid_json"},400,origin);}
+ const email=String(body.email||"").trim().toLowerCase();
+ if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email))return json({error:"invalid_email"},400,origin);
+ await leadsTable(env);
+ await env.DB.prepare("UPDATE email_leads SET unsubscribed_at=? WHERE email=?").bind(new Date().toISOString(),email).run();
+ return json({ok:true,message:"Unsubscribed. You will not receive update emails."},200,origin);
+}
 export default {async fetch(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net"||origin==="https://www.socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
@@ -1177,6 +1198,8 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider=?").bind(cid,user.id,provider).run();
   return json({ok:true,external_revocation:external},200,allowed);
  }
+ if(u.pathname==="/api/leads"&&req.method==="POST")return leads(req,env,allowed);
+ if(u.pathname==="/api/leads/unsubscribe"&&req.method==="POST")return leadUnsubscribe(req,env,allowed);
  if(u.pathname==="/api/advisor"&&req.method==="POST")return advisor(req,env,allowed,user);
  if(u.pathname==="/api/me"&&req.method==="GET")return user?json({user},200,allowed):json({error:"unauthorized"},401,allowed);
  if(u.pathname==="/api/workspaces"&&req.method==="GET"){

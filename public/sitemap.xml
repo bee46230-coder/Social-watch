@@ -1,26 +1,29 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://www.socialwatch.net/</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://www.socialwatch.net/about</loc></url>
+  <url><loc>https://www.socialwatch.net/about</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://www.socialwatch.net/guide</loc></url>
-  <url><loc>https://www.socialwatch.net/tiktok-ads</loc></url>
-  <url><loc>https://www.socialwatch.net/checklist</loc></url>
+  <url><loc>https://www.socialwatch.net/checklist</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://www.socialwatch.net/privacy</loc></url>
   <url><loc>https://www.socialwatch.net/terms</loc></url>
-  <url><loc>https://www.socialwatch.net/contact</loc></url>
-  <url><loc>https://www.socialwatch.net/investigations</loc></url>
-  <url><loc>https://www.socialwatch.net/photo-compare</loc></url>
-  <url><loc>https://www.socialwatch.net/public-footprint</loc></url>
-  <url><loc>https://www.socialwatch.net/dating-export</loc></url>
-  <url><loc>https://www.socialwatch.net/guides</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://www.socialwatch.net/contact</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/investigations</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/photo-compare</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/public-footprint</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/dating-export</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/guides</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/rebuild-trust-after-social-media-secrecy</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/social-media-boundaries-checklist-couples</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/how-reverse-image-search-works</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/public-footprint-cleanup</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/dating-app-data-exports-explained</loc><lastmod>2026-12-13</lastmod></url>
   <url><loc>https://www.socialwatch.net/guides/photo-similarity-vs-facial-recognition</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://www.socialwatch.net/compatibility</loc><lastmod>2026-12-13</lastmod></url>
-  <url><loc>https://www.socialwatch.net/advisor</loc><lastmod>2026-12-13</lastmod></url>
+  <url><loc>https://www.socialwatch.net/compatibility</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/advisor</loc><lastmod>2026-12-25</lastmod></url>
   <url><loc>https://www.socialwatch.net/partners</loc><lastmod>2026-12-14</lastmod></url>
-  <url><loc>https://www.socialwatch.net/resources</loc><lastmod>2026-12-14</lastmod></url>
+  <url><loc>https://www.socialwatch.net/resources</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/guides/data-broker-removal-steps</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/guides/relationship-transparency-agreement</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/guides/compatibility-communication</loc><lastmod>2026-12-25</lastmod></url>
+  <url><loc>https://www.socialwatch.net/guides/verify-a-photo-without-facial-recognition</loc><lastmod>2026-12-25</lastmod></url>
 </urlset>

@@ -33,6 +33,17 @@
 <div class="card"><h2 style="margin-top:0">What it does not do</h2><p>Photo Compare is not facial recognition or biometric identification. It cannot tell you who is in a photo, find a person across platforms, or track anyone. A high similarity score means two files look like the same picture — it is a prompt for a conversation, not proof of anything about a person.</p></div>
 <h2>Reverse image search</h2>
 <p>Have a public image URL instead of a file? The same workspace view builds outbound reverse-image search links for Google Lens, Bing Visual Search, and Yandex Images. Uploaded files are never auto-uploaded to third parties; you choose if and where to search.</p>
+
+<h2>How to read a similarity score</h2>
+<p>The percentage describes the pictures, not the people in them. As a rough guide: scores in the high nineties almost always mean the same image, possibly resized, recompressed, or lightly filtered. Scores that are high but not near-identical often come from crops, screenshots with borders, heavy filters, or text added over the same photo. Middling scores usually mean similar composition — the same room, pose, or background photographed twice — rather than the same file. Low scores mean different pictures, even if the same person appears in both.</p>
+<table><tr><th>Result</th><th>Most likely meaning</th><th>Sensible next step</th></tr>
+<tr><td>Near-identical</td><td>Same image, maybe resized or filtered</td><td>Check where each copy came from and when</td></tr>
+<tr><td>High, not identical</td><td>Crop, screenshot, or edit of the same photo</td><td>Compare edges and backgrounds to confirm</td></tr>
+<tr><td>Middle range</td><td>Similar scene, probably a different shot</td><td>Do not treat as a match; look at details</td></tr>
+<tr><td>Low</td><td>Different pictures</td><td>No same-image conclusion either way about people</td></tr></table>
+<p>Common mistakes: comparing a tiny thumbnail against a full-size original and expecting a perfect score; assuming a low score proves two accounts belong to different people; and treating a high score as proof of when a photo was taken. Similarity answers one narrow question well. Provenance — where an image appeared before — needs reverse image search, and meaning needs a conversation. Our guide <a href="/guides/verify-a-photo-without-facial-recognition">How to Verify a Photo Without Facial Recognition</a> walks through the full workflow, and <a href="/guides/photo-similarity-vs-facial-recognition">Photo Similarity vs. Facial Recognition</a> explains why this tool deliberately cannot identify anyone.</p>
+<h2>Good uses, and uses we refuse</h2>
+<p>People use Photo Compare to check whether a marketplace listing copied another seller's pictures, whether a profile photo is a recycled stock image, whether two files in their own library are duplicates, and whether a photo a partner willingly shared matches one on an old profile they are closing together. Those are image questions. We do not offer, and will not add, face identification, searching for a person across platforms, or tracking anyone's activity. If a tool promises to name the stranger in a photo, ask what database of faces it built and whose consent it skipped.</p>
 <h2>Frequently asked questions</h2>
 <h3>Is Photo Compare free?</h3><p>Yes. It is a free browser tool and needs no account.</p>
 <h3>Are my photos uploaded?</h3><p>No. Processing happens locally in your browser; nothing is sent to Social Watch.</p>

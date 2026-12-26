@@ -69,10 +69,25 @@
 <div id="photoResults" aria-live="polite"><p class="subtle">No photos compared yet.</p></div>
 </div>
 <div class="card">
-<div class="cardhead"><h3>Reverse image search</h3><span class="subtle">Opens third-party search</span></div>
-<p class="subtle" style="font-size:12px;line-height:1.6">Paste a public image URL to generate search-by-image links. Social Watch does not upload your files anywhere: for a photo on your device, it first needs a hosted URL (for example, the original post URL) before reverse search can use it.</p>
-<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><input type="url" id="reverseUrl" placeholder="https://example.com/photo.jpg" style="flex:1;min-width:240px;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:#0e1928;color:var(--text)"><button class="btn primary" id="reverseGo" type="button">Create search links</button></div>
+<div class="cardhead"><h3>Reverse image search</h3><span class="subtle">Local preview · outbound links only</span></div>
+<p class="subtle" style="font-size:12px;line-height:1.6">Find where a picture already appears publicly. This searches for the <b>image</b>, not a person: Social Watch does no facial-recognition identification and never uploads your file. A search engine receives the image URL (or an image you upload on its own site) <b>only if you click that engine's link</b>, under that engine's policies.</p>
+<label class="subtle" style="display:flex;gap:8px;align-items:flex-start;font-size:12px;line-height:1.5;margin:10px 0"><input type="checkbox" id="reverseConsent" style="margin-top:2px"><span>This is my own photo, or it was willingly shared with me for this check.</span></label>
+<h4 style="margin:14px 0 6px;font-size:13px">Option A — public image URL</h4>
+<p class="subtle" style="font-size:12px;line-height:1.6;margin:0">Paste a direct, publicly reachable image URL (ends in .jpg/.png/.webp or similar). A private, login-walled, or expiring link will fail on the engine's side.</p>
+<div style="display:flex;gap:10px;flex-wrap:wrap;margin:12px 0"><input type="url" id="reverseUrl" placeholder="https://example.com/photo.jpg" autocomplete="off" spellcheck="false" style="flex:1;min-width:240px;padding:11px 13px;border-radius:11px;border:1px solid var(--line);background:#0e1928;color:var(--text)"><button class="btn primary" id="reverseGo" type="button">Create search links</button></div>
 <div id="reverseResults" aria-live="polite"></div>
+<h4 style="margin:18px 0 6px;font-size:13px">Option B — photo on your device (stays on your device)</h4>
+<p class="subtle" style="font-size:12px;line-height:1.6;margin:0">Drop, paste, or pick an image to preview it locally and compute its size, dimensions, and perceptual fingerprint (dHash + aHash) in your browser. Nothing is sent to Social Watch. Reverse engines cannot search a device-only file through us — either use its already-public URL above, or open an engine and upload there yourself, knowing that engine then receives the image. Originals can carry EXIF location metadata, so prefer a screenshot or stripped copy for any manual upload.</p>
+<div id="reverseDrop" tabindex="0" role="button" aria-label="Drop, paste, or click to choose an image for local preview" style="border:1.5px dashed var(--line);border-radius:12px;padding:18px;margin:12px 0;text-align:center;cursor:pointer"><span class="subtle">Drop an image here, paste from clipboard, or click to choose a file</span><input type="file" id="reverseFile" accept="image/*" style="display:none"></div>
+<div id="reverseLocal" aria-live="polite"></div>
+<details style="margin-top:14px"><summary style="cursor:pointer;font-size:13px"><b>How to read reverse-search results</b></summary>
+<ul class="subtle" style="font-size:12px;line-height:1.7;margin:8px 0 0;padding-left:18px">
+<li><b>Exact/near matches</b> show where this picture (or a crop/edit) is publicly indexed — provenance, not identity.</li>
+<li>Check the <b>earliest dated</b> result and the surrounding page context; reposts and aggregators copy dates badly.</li>
+<li><b>Visually similar</b> results are different photos of similar scenes. They prove nothing about a person.</li>
+<li>No matches usually means the image is not publicly indexed — not that it was never shared privately.</li>
+<li>A match on a dating/marketplace profile is a prompt for a conversation, not proof of who runs that profile.</li>
+</ul></details>
 </div>
 </section>
 
@@ -192,12 +207,12 @@
 <div class="feature"><span class="check">✓</span><span>Unlimited reminders, observations, and evidence records</span></div>
 <div class="feature"><span class="check">✓</span><span><b>Exclusive:</b> Premium report export — printable HTML or JSON summary of your account data</span></div>
 <div class="feature"><span class="check">✓</span><span>Cancel anytime in the billing portal; trial converts to paid unless cancelled before it ends; taxes may apply</span></div></div>
-<div class="formrow" style="margin-top:18px"><button class="btn primary" id="premiumUpgrade" type="button">Start 3-day free trial</button><button class="btn" id="premiumPortal" type="button" style="display:none">Manage billing</button><button class="btn" id="premiumReport" type="button" style="display:none">Download Premium report</button></div>
+<div class="formrow" style="margin-top:18px"><button class="btn primary" id="premiumUpgrade" data-sw-event="premium_click" data-sw-source="premium" type="button">Start 3-day free trial</button><button class="btn" id="premiumPortal" type="button" style="display:none">Manage billing</button><button class="btn" id="premiumReport" type="button" style="display:none">Download Premium report</button></div>
 <p class="subtle" id="billingMessage" role="status" style="margin-top:12px;line-height:1.6"></p></div>
 </div>
-<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Founding supporter — just want to chip in?</h3><p class="subtle" style="line-height:1.6">A voluntary supporter contribution (choose your amount, $5 suggested) funds development and business licensing. It is separate from Premium, is not a subscription or charitable donation, and does not unlock features.</p><a class="btn" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a></div>
+<div class="card" style="margin-top:14px"><h3 style="margin-top:0">Founding supporter — just want to chip in?</h3><p class="subtle" style="line-height:1.6">A voluntary supporter contribution (choose your amount, $5 suggested) funds development and business licensing. It is separate from Premium, is not a subscription or charitable donation, and does not unlock features.</p><a class="btn" data-sw-event="support_click" data-sw-source="support" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a></div>
 </section>
-<footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a> · <a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="color:#75dce8">Support</a></span></footer>
+<footer style="margin-top:30px;padding-top:18px;border-top:1px solid var(--line);color:#71839b;font-size:11px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap"><span>© 2026 Social Watch · Social analytics with consent</span><span><a href="/" style="color:#75dce8">Public site</a> · <a href="/guide" style="color:#75dce8">Guide</a> · <a href="/privacy" style="color:#75dce8">Privacy</a> · <a href="/contact" style="color:#75dce8">Contact</a> · <a data-sw-event="support_click" data-sw-source="support" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="color:#75dce8">Support</a></span></footer>
 </main></div><div id="authModal" style="display:none;position:fixed;inset:0;z-index:20;background:#020711dd;backdrop-filter:blur(8px);padding:18px;place-items:center"><div class="card" style="width:min(440px,100%);box-shadow:0 25px 90px #0009"><div class="eyebrow">Private account access</div><h2 style="margin:9px 0 7px">Sign in to Social Watch</h2><p class="subtle" style="line-height:1.6">We’ll email you a one-time code. No password needed. Never enter your social-media password here.</p><label for="authEmail" class="subtle">Email address</label><input id="authEmail" class="field" type="email" autocomplete="email" placeholder="you@example.com" style="margin:7px 0 12px"><button id="sendCode" class="btn primary" style="width:100%">Send sign-in code</button><div id="codeStep" style="display:none;margin-top:14px"><label for="authCode" class="subtle">Six-digit code</label><input id="authCode" class="field" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" style="margin:7px 0 12px"><button id="verifyCode" class="btn primary" style="width:100%">Verify and sign in</button></div><p id="authMessage" class="subtle" role="status" style="margin:12px 0 0"></p><button id="closeAuth" class="btn" style="width:100%;margin-top:14px">Close</button></div></div><div class="toast" id="toast" role="status"></div>
 <script>
 const titles={overview:"Overview",activity:"Activity",connections:"Connections",photo:"Photo Compare",footprint:"Public Footprint Check",dating:"Dating data exports",compatibility:"Relationship Compatibility",advisor:"Ask Social Watch",research:"Research standards",alerts:"Alerts",privacy:"Consent & privacy",billing:"Free access"};
@@ -684,15 +699,57 @@ input.addEventListener("change",function(){
   out.innerHTML=rows.join("")+"<p class=\"subtle\" style=\"margin-top:10px\">Similarity compares the pictures themselves. It does not identify any person or face.</p><div class=\"feedbackbox\"><b>Was that verdict clear?</b><p class=\"subtle\" style=\"margin:6px 0 10px\">Built solo, improving in public — tell us if this helped.</p><a class=\"btn\" href=\"mailto:bee46230@gmail.com?subject=Social%20Watch%20Photo%20Compare%20feedback\">Send feedback</a></div>";
  }).catch(function(){out.innerHTML="<p class=\"subtle\">One of those files could not be read as an image.</p>";});
 });
-var rBtn=document.getElementById("reverseGo"),rUrl=document.getElementById("reverseUrl"),rOut=document.getElementById("reverseResults");
+var rBtn=document.getElementById("reverseGo"),rUrl=document.getElementById("reverseUrl"),rOut=document.getElementById("reverseResults"),rConsent=document.getElementById("reverseConsent");
+function rEsc(t){return String(t).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/"/g,"&quot;");}
+function rEngines(enc){return [["Google Lens","google-lens","https://lens.google.com/uploadbyurl?url="+enc,"Strongest for objects, products, and cropped versions."],["Bing Visual Search","bing-visual","https://www.bing.com/images/searchbyimage/upload?imgurl="+enc+"&cbir=sbi","Good for exact copies and page context."],["Yandex Images","yandex-images","https://yandex.com/images/search?rpt=imageview&url="+enc,"Often surfaces copies other engines miss."],["TinEye","tineye","https://tineye.com/search?url="+enc,"Focused on exact-image provenance and earliest copies."]];}
+function rNeedConsent(out){if(rConsent&&rConsent.checked)return false;out.innerHTML="<p class=\"subtle\">Please tick the confirmation above first — your own photo, or one willingly shared with you for this check.</p>";return true;}
 if(rBtn)rBtn.addEventListener("click",function(){
+ if(rNeedConsent(rOut))return;
  var v=(rUrl.value||"").trim(),u;
  try{u=new URL(v);}catch(e){rOut.innerHTML="<p class=\"subtle\">Enter a valid public image URL starting with https://</p>";return;}
  if(u.protocol!=="https:"&&u.protocol!=="http:"){rOut.innerHTML="<p class=\"subtle\">Only http/https image URLs are supported.</p>";return;}
- var enc=encodeURIComponent(v);
- var links=[["Google Lens","https://lens.google.com/uploadbyurl?url="+enc],["Bing Visual Search","https://www.bing.com/images/searchbyimage/upload?imgurl="+enc+"&cbir=sbi"],["Yandex Images","https://yandex.com/images/search?rpt=imageview&url="+enc]];
- rOut.innerHTML=links.map(function(l){return "<p><a class=\"btn\" target=\"_blank\" rel=\"noopener noreferrer\" href=\""+l[1]+"\">Search on "+l[0]+" ↗</a></p>";}).join("")+"<p class=\"subtle\">These open third-party services with the URL you provided. Social Watch does not upload your files.</p>";
+ if(u.username||u.password){rOut.innerHTML="<p class=\"subtle\">Remove the username/password from that URL first — never share credential-bearing links with a search engine.</p>";return;}
+ var host=u.hostname.toLowerCase();
+ if(host==="localhost"||host.endsWith(".local")||/^127\./.test(host)||/^10\./.test(host)||/^192\.168\./.test(host)||/^172\.(1[6-9]|2\d|3[01])\./.test(host)){rOut.innerHTML="<p class=\"subtle\">That is a local/private address. Search engines can only fetch a publicly reachable image URL.</p>";return;}
+ var warn="";
+ if(u.protocol==="http:")warn+="<p class=\"subtle\">Note: http (not https) links are often blocked or upgraded by engines; an https image URL works more reliably.</p>";
+ if(!/\.(jpe?g|png|webp|gif|bmp|avif)(\?|#|$)/i.test(u.pathname+u.search))warn+="<p class=\"subtle\">Heads-up: that does not look like a direct image file URL. If it is a post/page URL, engines may search the wrong image or fail — right-click/long-press the photo itself and copy its image address.</p>";
+ var enc=encodeURIComponent(u.href);
+ rOut.innerHTML=warn+rEngines(enc).map(function(l){return "<p style=\"margin:8px 0\"><a class=\"btn\" target=\"_blank\" rel=\"noopener noreferrer\" data-sw-event=\"reverse_search_click\" data-sw-source=\""+l[1]+"\" href=\""+rEsc(l[2])+"\">Search on "+l[0]+" ↗</a> <span class=\"subtle\" style=\"font-size:12px\">"+l[3]+"</span></p>";}).join("")+"<p class=\"subtle\" style=\"font-size:12px;line-height:1.6\">Clicking sends only this image URL to that engine, under its policies. Social Watch does not upload your files and does not receive the results. Try more than one engine — indexes differ, and no match on one does not clear the others.</p>";
 });
+if(rUrl)rUrl.addEventListener("keydown",function(e){if(e.key==="Enter"&&rBtn)rBtn.click();});
+// Local-only preview + fingerprint for a device photo. Never uploaded.
+var rDrop=document.getElementById("reverseDrop"),rFile=document.getElementById("reverseFile"),rLocal=document.getElementById("reverseLocal");
+function bitsHex(bits){var hex="";for(var i=0;i<bits.length;i+=4){var n=0;for(var j=0;j<4;j++)n=n*2+(bits[i+j]||0);hex+=n.toString(16);}return hex;}
+function rShowLocal(file){
+ if(!file)return;
+ if(rNeedConsent(rLocal))return;
+ if(!/^image\//.test(file.type||"")){rLocal.innerHTML="<p class=\"subtle\">That file is not an image.</p>";return;}
+ var url=URL.createObjectURL(file),img=new Image();
+ img.onload=function(){
+  var d=bitsHex(dHash(img)),a=bitsHex(aHash(img)),kb=(file.size/1024).toFixed(1);
+  rLocal.innerHTML="<div style=\"display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start\"><img alt=\"Local preview of your image\" style=\"width:150px;height:150px;object-fit:cover;border-radius:12px;border:1px solid var(--line)\"><div class=\"subtle\" style=\"font-size:12px;line-height:1.7;min-width:220px;flex:1\"><b style=\"color:var(--text)\"></b><br>"+img.naturalWidth+" × "+img.naturalHeight+" px · "+kb+" KB · "+rEsc(file.type||"image")+"<br>dHash <code>"+d+"</code> · aHash <code>"+a+"</code><br>Computed on your device. Same fingerprint on another copy usually means the same picture; use Photo Compare above for a similarity score. To reverse-search this exact file, paste its already-public URL in Option A, or upload it manually on an engine site — that engine then receives the image, so prefer a screenshot/stripped copy over an original that may carry EXIF location data.</div></div>"
+  +"<p style=\"margin:10px 0\"><a class=\"btn\" target=\"_blank\" rel=\"noopener noreferrer\" data-sw-event=\"reverse_search_click\" data-sw-source=\"google-lens\" href=\"https://lens.google.com/\">Open Google Lens ↗</a> <a class=\"btn\" target=\"_blank\" rel=\"noopener noreferrer\" data-sw-event=\"reverse_search_click\" data-sw-source=\"tineye\" href=\"https://tineye.com/\">Open TinEye ↗</a></p>";
+  rLocal.querySelector("img").src=url;
+  rLocal.querySelector("b").textContent=file.name||"Pasted image";
+ };
+ img.onerror=function(){rLocal.innerHTML="<p class=\"subtle\">That file could not be read as an image.</p>";};
+ img.src=url;
+}
+if(rDrop&&rFile){
+ rDrop.addEventListener("click",function(){rFile.click();});
+ rDrop.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();rFile.click();}});
+ rFile.addEventListener("change",function(){rShowLocal(rFile.files&&rFile.files[0]);});
+ ["dragover","dragenter"].forEach(function(ev){rDrop.addEventListener(ev,function(e){e.preventDefault();rDrop.style.borderColor="var(--accent,#75dce8)";});});
+ ["dragleave","drop"].forEach(function(ev){rDrop.addEventListener(ev,function(e){e.preventDefault();rDrop.style.borderColor="";});});
+ rDrop.addEventListener("drop",function(e){var f=e.dataTransfer&&e.dataTransfer.files&&e.dataTransfer.files[0];rShowLocal(f);});
+ document.addEventListener("paste",function(e){
+  var view=document.getElementById("photo");
+  if(!view||!view.classList.contains("active"))return;
+  var items=(e.clipboardData&&e.clipboardData.items)||[];
+  for(var i=0;i<items.length;i++){if(/^image\//.test(items[i].type)){rShowLocal(items[i].getAsFile());break;}}
+ });
+}
 })();
 </script>
 
@@ -1266,4 +1323,4 @@ try{localStorage.setItem("sw_ref",ref);localStorage.setItem("sw_ref_exp",String(
 document.cookie="sw_ref="+encodeURIComponent(ref)+"; Max-Age=2592000; Path=/; SameSite=Lax"+(location.protocol==="https:"?"; Secure":"");
 }catch(e){}})();
 </script>
-</body></html>
+<script>(function(){try{if(navigator.doNotTrack==="1")return;var p=location.pathname;function send(e,s){var b=JSON.stringify({event:e,page:p,source:s||""});if(navigator.sendBeacon){navigator.sendBeacon("/api/analytics/event",new Blob([b],{type:"application/json"}));}else{fetch("/api/analytics/event",{method:"POST",headers:{"content-type":"application/json"},body:b,keepalive:true}).catch(function(){});}}send("page_view","");document.addEventListener("click",function(ev){var a=ev.target.closest&&ev.target.closest("[data-sw-event]");if(a)send(a.getAttribute("data-sw-event"),a.getAttribute("data-sw-source")||"");},true);}catch(e){}})();</script></body></html>

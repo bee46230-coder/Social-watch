@@ -153,5 +153,28 @@ for (const needle of ["allow_promotion_codes", "metadata[ref]", "subscription_da
 }
 if (!sitemap.includes("/partners") || !sitemap.includes("/resources")) fail("sitemap missing partners/resources");
 ok("promoter referral tracking, partners and resources pages present");
+// 8. First-party aggregate analytics: allowlists, no identifiers, disclosure.
+for (const needle of ["ANALYTICS_EVENTS","ANALYTICS_PAGES","ANALYTICS_SOURCES","/api/analytics/event","analytics_events","funnel"]) {
+  if (!workerText.includes(needle)) fail(`worker missing analytics ${needle}`);
+}
+for (const [file, needles] of [["resources.html",["data-sw-event=\"affiliate_click\"","online-therapy","incogni","deleteme","/api/analytics/event"]],
+                               ["index.html",["/api/analytics/event","doNotTrack"]],
+                               ["app.html",["/api/analytics/event","doNotTrack"]],
+                               ["privacy.html",["First-party product analytics","Do Not Track"]],
+                               ["admin.html",["Product funnel","affiliate clicks"]]]) {
+  const text = readFileSync(join(root, "public", file), "utf8");
+  for (const needle of needles) if (!text.includes(needle)) fail(`public/${file} missing analytics ${needle}`);
+}
+ok("first-party aggregate analytics, funnel admin, disclosure present");
+// 9. Reverse image search: local-only preview, consent gate, engine links,
+//    aggregate click tagging only (never image/URL/fingerprint).
+for (const needle of ["reverseConsent","reverseDrop","reverseFile","reverse_search_click","tineye.com/search?url=","lens.google.com/uploadbyurl","How to read reverse-search results","EXIF"]) {
+  if (!readFileSync(join(root,"public","app.html"),"utf8").includes(needle)) fail(`app.html missing reverse-search ${needle}`);
+}
+for (const needle of ["reverse_search_click","google-lens","bing-visual","yandex-images","tineye"]) {
+  if (!workerText.includes(needle)) fail(`worker analytics allowlist missing ${needle}`);
+}
+if (!readFileSync(join(root,"public","privacy.html"),"utf8").includes("TinEye")) fail("privacy.html missing TinEye reverse-search disclosure");
+ok("reverse image search local preview, consent, engines, disclosure present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");

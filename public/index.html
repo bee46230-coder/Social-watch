@@ -131,7 +131,7 @@
 <div class="cards">
 <article class="card resource"><h3>Free — $0</h3><p>Photo Compare, reverse-image links, Public Footprint Check, Known Connections, dating export import, and connecting your own configured accounts (YouTube, LinkedIn, X). Up to 5 reminders and 10 observations / evidence records.</p><a href="/app">Open the free workspace →</a></article>
 <article class="card resource"><h3>Premium — $9.99/month <span style="color:#f1c77e;font-size:11px;letter-spacing:.08em">★ EXCLUSIVE</span></h3><p>3-day free trial, then $9.99/month unless cancelled. <b>Exclusive to Premium:</b> unlimited reminders, observations, and evidence records, plus Premium report export (printable HTML or JSON). Cancel anytime in the billing portal; taxes may apply.</p><a href="/app?view=billing">See Free vs Premium →</a></article>
-<article class="card resource"><h3>Founding Supporter — choose your amount</h3><p>Prefer a one-time chip-in? Voluntary supporter contributions fund development and business licensing. Separate from Premium; not a subscription or charitable donation.</p><a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a></article>
+<article class="card resource"><h3>Founding Supporter — choose your amount</h3><p>Prefer a one-time chip-in? Voluntary supporter contributions fund development and business licensing. Separate from Premium; not a subscription or charitable donation.</p><a data-sw-event="support_click" data-sw-source="support" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support Social Watch →</a></article>
 </div>
 <p style="color:var(--muted);font-size:14px;line-height:1.7">Consent, privacy controls, disconnecting accounts, account deletion, and basic account export are never behind a paywall. Premium checkout is live through Stripe: start with a 3-day free trial, then $9.99/month unless you cancel. Cancel anytime in the billing portal.</p>
 </div>
@@ -140,7 +140,7 @@
 <div class="wrap">
 <div class="eyebrow">Support Social Watch</div><h2>Founding members: built solo, supporters keep it going</h2>
 <p style="color:var(--muted);max-width:760px;line-height:1.7">Social Watch is new — early users are founding members shaping what gets built. Core tools are free. If they help you, a voluntary supporter contribution of any amount ($5 suggested, $1 minimum) funds development and business licensing costs. It is not a subscription and not a charitable donation, and it does not unlock premium features — it simply helps cover the costs of building this in the open.</p>
-<p><a class="btn primary" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="display:inline-block;padding:13px 22px;border-radius:12px;background:#d7f7fb;color:#071522;font-weight:800;text-decoration:none">Support Social Watch →</a></p>
+<p><a class="btn primary" data-sw-event="support_click" data-sw-source="support" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener" style="display:inline-block;padding:13px 22px;border-radius:12px;background:#d7f7fb;color:#071522;font-weight:800;text-decoration:none">Support Social Watch →</a></p>
 <p style="color:var(--muted);font-size:13px">Secure checkout by Stripe. Choose your amount on the next page.</p>
 </div>
 </section>
@@ -165,7 +165,7 @@
 </section>
 </main>
 <footer class="footer"><div class="wrap">
-<div class="footrow"><strong>© 2026 Social Watch</strong><nav aria-label="Footer navigation"><a href="/about">About</a><a href="/guides">Guides</a><a href="/guide">Guide</a><a href="/checklist">Checklist</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="/photo-compare">Photo Compare</a><a href="/public-footprint">Public Footprint</a><a href="/dating-export">Dating Export</a><a href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support</a><a href="/tiktok-ads">TikTok Ads</a><a href="/resources">Resources</a><a href="/partners">Partners</a></nav></div>
+<div class="footrow"><strong>© 2026 Social Watch</strong><nav aria-label="Footer navigation"><a href="/about">About</a><a href="/guides">Guides</a><a href="/guide">Guide</a><a href="/checklist">Checklist</a><a href="/privacy">Privacy</a><a href="/terms">Terms</a><a href="/contact">Contact</a><a href="/photo-compare">Photo Compare</a><a href="/public-footprint">Public Footprint</a><a href="/dating-export">Dating Export</a><a data-sw-event="support_click" data-sw-source="support" href="https://buy.stripe.com/14AeV6aBcckSaqc8Od5os03" target="_blank" rel="noopener">Support</a><a href="/tiktok-ads">TikTok Ads</a><a href="/resources">Resources</a><a href="/partners">Partners</a></nav></div>
 <p class="disclaimer">Social Watch is an independent social analytics service and is not affiliated with or endorsed by Meta, Facebook, Instagram, TikTok, X, LinkedIn, YouTube, or Reddit. Connections use authorized OAuth flows; provider availability, permissions, and approvals vary by platform.</p>
 </div></footer>
 <div class="stickycta"><a href="/app#compatibility">Try Compatibility free</a><a class="alt" href="/app#photo">Photo Compare</a></div>
@@ -190,4 +190,4 @@ fetch("/api/leads",{method:"POST",headers:{"content-type":"application/json"},bo
 .catch(function(){msg.textContent="Could not save right now — please try again in a moment.";});
 });})();
 </script>
-</body></html>
+<script>(function(){try{if(navigator.doNotTrack==="1")return;var p=location.pathname;function send(e,s){var b=JSON.stringify({event:e,page:p,source:s||""});if(navigator.sendBeacon){navigator.sendBeacon("/api/analytics/event",new Blob([b],{type:"application/json"}));}else{fetch("/api/analytics/event",{method:"POST",headers:{"content-type":"application/json"},body:b,keepalive:true}).catch(function(){});}}send("page_view","");document.addEventListener("click",function(ev){var a=ev.target.closest&&ev.target.closest("[data-sw-event]");if(a)send(a.getAttribute("data-sw-event"),a.getAttribute("data-sw-source")||"");},true);}catch(e){}})();</script></body></html>

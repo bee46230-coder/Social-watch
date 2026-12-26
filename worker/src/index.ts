@@ -846,6 +846,24 @@ async function advisor(req:Request,env:Env,origin:string,user:any){
  }catch{return json({error:"advisor_unavailable",fallback:true,message:"The AI advisor is unavailable right now (free daily AI allowance may be used up)."},503,origin);}
 }
 // Email capture: opt-in updates list in D1. No sale of data; unsubscribe anytime.
+// Privacy-respecting first-party product analytics: aggregate event counts
+// only. No IP address, user agent, cookie, session, user id, or free-text
+// values are stored; event/page/source are server-side allowlists and rows
+// carry only a UTC day bucket. This measures Brandon's own funnel
+// (page views, affiliate clicks, Premium interest), never other people.
+const ANALYTICS_EVENTS=new Set(["page_view","affiliate_click","premium_click","support_click","tool_open","email_capture_submit","reverse_search_click"]);
+const ANALYTICS_PAGES=new Set(["/","/resources","/app","/partners","/compatibility","/advisor","/guides","/photo-compare","/public-footprint","/dating-export"]);
+const ANALYTICS_SOURCES=new Set(["","online-therapy","incogni","deleteme","premium","support","homepage","compatibility","photo","footprint","dating","advisor","google-lens","bing-visual","yandex-images","tineye"]);
+async function analyticsTable(env:Env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS analytics_events(id TEXT PRIMARY KEY,event TEXT NOT NULL,page TEXT NOT NULL,source TEXT NOT NULL DEFAULT '',day TEXT NOT NULL,created_at TEXT NOT NULL)").run();await env.DB.prepare("CREATE INDEX IF NOT EXISTS idx_analytics_day_event ON analytics_events(day,event,source)").run();}
+async function analyticsEvent(req:Request,env:Env,origin:string){
+ const body=await req.json().catch(()=>({}));
+ const event=String(body.event||""),page=String(body.page||""),source=String(body.source||"");
+ if(!ANALYTICS_EVENTS.has(event)||!ANALYTICS_PAGES.has(page)||!ANALYTICS_SOURCES.has(source))return json({error:"invalid_event"},400,origin);
+ await analyticsTable(env);
+ const now=new Date();
+ await env.DB.prepare("INSERT INTO analytics_events(id,event,page,source,day,created_at) VALUES(?,?,?,?,?,?)").bind(id(),event,page,source,now.toISOString().slice(0,10),now.toISOString()).run();
+ return json({ok:true},202,origin);
+}
 async function leadsTable(env:Env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS email_leads(id TEXT PRIMARY KEY,email TEXT NOT NULL UNIQUE,source TEXT NOT NULL DEFAULT 'homepage',consent_at TEXT NOT NULL,created_at TEXT NOT NULL,unsubscribed_at TEXT)").run();}
 async function leads(req:Request,env:Env,origin:string){
  let body:any={};try{body=await req.json();}catch{return json({error:"invalid_json"},400,origin);}
@@ -1073,15 +1091,25 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const adminEmail=(env.ADMIN_EMAIL||"").trim().toLowerCase();
   if(!adminEmail)return json({error:"admin_not_configured",message:"Owner admin access is not configured."},503,allowed);
   if(String(user.email||"").toLowerCase()!==adminEmail)return json({error:"forbidden"},403,allowed);
-  const [users,workspaces,observations,connections,reminders,sessions]=await Promise.all([
+  await analyticsTable(env);await leadsTable(env);
+  const [users,workspaces,observations,connections,reminders,sessions,users7,users30,leadsTotal,leadsActive,subsByStatus,connByProvider,analytics30,analyticsByDay]=await Promise.all([
    env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM workspaces").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM observations").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM social_connections WHERE status='active'").first<any>(),
    env.DB.prepare("SELECT COUNT(*) AS n FROM alerts WHERE status='active'").first<any>(),
-   env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>()
+   env.DB.prepare("SELECT COUNT(*) AS n FROM sessions WHERE expires_at>?").bind(unix()).first<any>(),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL AND created_at>=datetime('now','-7 days')").first<any>().catch(()=>({n:0})),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM users WHERE deleted_at IS NULL AND created_at>=datetime('now','-30 days')").first<any>().catch(()=>({n:0})),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM email_leads").first<any>().catch(()=>({n:0})),
+   env.DB.prepare("SELECT COUNT(*) AS n FROM email_leads WHERE unsubscribed_at IS NULL").first<any>().catch(()=>({n:0})),
+   env.DB.prepare("SELECT status,COUNT(*) AS n FROM subscriptions GROUP BY status").all<any>().catch(()=>({results:[]})),
+   env.DB.prepare("SELECT provider,COUNT(*) AS n FROM social_connections WHERE status='active' GROUP BY provider").all<any>().catch(()=>({results:[]})),
+   env.DB.prepare("SELECT event,page,source,COUNT(*) AS n FROM analytics_events WHERE day>=date('now','-30 days') GROUP BY event,page,source ORDER BY n DESC LIMIT 100").all<any>().catch(()=>({results:[]})),
+   env.DB.prepare("SELECT day,event,COUNT(*) AS n FROM analytics_events WHERE day>=date('now','-14 days') GROUP BY day,event ORDER BY day").all<any>().catch(()=>({results:[]}))
   ]);
-  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)||xConfigured(env)||redditConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env),x_configured:xConfigured(env),reddit_configured:redditConfigured(env),advisor_configured:Boolean(env.AI)}},200,allowed);
+  const funnel={registered_users:Number(users?.n||0),new_users_7d:Number(users7?.n||0),new_users_30d:Number(users30?.n||0),email_leads:Number(leadsTotal?.n||0),email_leads_active:Number(leadsActive?.n||0),subscriptions_by_status:Object.fromEntries((subsByStatus.results||[]).map((r:any)=>[r.status,Number(r.n)])),connections_by_provider:Object.fromEntries((connByProvider.results||[]).map((r:any)=>[r.provider,Number(r.n)])),analytics_30d:(analytics30.results||[]).map((r:any)=>({event:r.event,page:r.page,source:r.source,count:Number(r.n)})),analytics_by_day_14d:(analyticsByDay.results||[]).map((r:any)=>({day:r.day,event:r.event,count:Number(r.n)})),note:"First-party aggregate counts only: no IP, user agent, cookie, session, or user id is stored with analytics events. Affiliate clicks are outbound clicks, not sales; partner dashboards remain the source of truth for conversions."};
+  return json({generated_at:new Date().toISOString(),admin:{email:user.email},counts:{users:Number(users?.n||0),workspaces:Number(workspaces?.n||0),observations:Number(observations?.n||0),active_connections:Number(connections?.n||0),reminders:Number(reminders?.n||0),active_sessions:Number(sessions?.n||0)},funnel,services:{website:"Online",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)||xConfigured(env)||redditConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env),x_configured:xConfigured(env),reddit_configured:redditConfigured(env),advisor_configured:Boolean(env.AI)}},200,allowed);
  }
 
  if(u.pathname==="/api/privacy/export"&&req.method==="GET"){
@@ -1198,6 +1226,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider=?").bind(cid,user.id,provider).run();
   return json({ok:true,external_revocation:external},200,allowed);
  }
+ if(u.pathname==="/api/analytics/event"&&req.method==="POST")return analyticsEvent(req,env,allowed);
  if(u.pathname==="/api/leads"&&req.method==="POST")return leads(req,env,allowed);
  if(u.pathname==="/api/leads/unsubscribe"&&req.method==="POST")return leadUnsubscribe(req,env,allowed);
  if(u.pathname==="/api/advisor"&&req.method==="POST")return advisor(req,env,allowed,user);

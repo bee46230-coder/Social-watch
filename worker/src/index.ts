@@ -1,6 +1,7 @@
 import { handleIntelligence } from "./intelligence";
 export interface Env {
   APP_ORIGIN: string;
+  BUILD_SHA?: string;
   DB: D1Database;
   ADMIN_EMAIL?: string;
   RESEND_API_KEY?: string;
@@ -46,6 +47,11 @@ export interface Env {
   AI?: { run(model:string, input:any): Promise<any> };
 }
 const json=(data:unknown,status=200,origin="",extra:Record<string,string>={})=>new Response(JSON.stringify(data),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer","content-security-policy":"default-src 'none'; frame-ancestors 'none'",...(origin?{"access-control-allow-origin":origin,"access-control-allow-credentials":"true","vary":"Origin"}:{}),...extra}});
+const API_VERSION="2.1.0";
+const HEALTH_SCHEMA=2;
+// Every outbound provider call gets a hard timeout so a hung provider can
+// never hang a user request (or a health check) indefinitely.
+const fetchWithTimeout=(input:RequestInfo|URL,init:RequestInit={},timeoutMs=15000)=>fetch(input,{...init,signal:init.signal||AbortSignal.timeout(timeoutMs)});
 const hex=(b:ArrayBuffer)=>[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("");
 const unhex=(s:string)=>{const out=new Uint8Array(s.length/2);for(let i=0;i<out.length;i++)out[i]=parseInt(s.slice(i*2,i*2+2),16);return out;};
 const digest=async(s:string)=>hex(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(s)));
@@ -122,7 +128,7 @@ async function requestCode(req:Request,env:Env,origin:string){
  if(old&&unix()-Number(old.requested_at)<60)return json({error:"please_wait_before_requesting_another_code"},429,origin);
  const code=String(crypto.getRandomValues(new Uint32Array(1))[0]%1000000).padStart(6,"0");
  await env.DB.prepare("INSERT INTO auth_codes(email,code_hash,expires_at,attempts,requested_at) VALUES(?,?,?,0,?) ON CONFLICT(email) DO UPDATE SET code_hash=excluded.code_hash,expires_at=excluded.expires_at,attempts=0,requested_at=excluded.requested_at").bind(email,await digest(email+":"+code),unix()+600,unix()).run();
- const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.AUTH_FROM_EMAIL,to:[email],subject:"Your Social Watch sign-in code",text:"Your Social Watch sign-in code is "+code+". It expires in 10 minutes. If you did not request this, you can ignore this email."})});
+ const sent=await fetchWithTimeout("https://api.resend.com/emails",{method:"POST",headers:{"authorization":"Bearer "+env.RESEND_API_KEY,"content-type":"application/json"},body:JSON.stringify({from:env.AUTH_FROM_EMAIL,to:[email],subject:"Your Social Watch sign-in code",text:"Your Social Watch sign-in code is "+code+". It expires in 10 minutes. If you did not request this, you can ignore this email."})});
  if(!sent.ok){await env.DB.prepare("DELETE FROM auth_codes WHERE email=?").bind(email).run();return json({error:"email_delivery_failed"},502,origin);}
  return json({ok:true,message:"If this address can receive sign-in mail, a code is on its way."},200,origin);
 }
@@ -145,7 +151,7 @@ async function verifyCode(req:Request,env:Env,origin:string,u:URL){
 }
 async function pipedreamAccessToken(env:Env){
  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return null;
- const r=await fetch("https://api.pipedream.com/v1/oauth/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({grant_type:"client_credentials",client_id:env.PIPEDREAM_CLIENT_ID,client_secret:env.PIPEDREAM_CLIENT_SECRET})});
+ const r=await fetchWithTimeout("https://api.pipedream.com/v1/oauth/token",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({grant_type:"client_credentials",client_id:env.PIPEDREAM_CLIENT_ID,client_secret:env.PIPEDREAM_CLIENT_SECRET})});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok||!d.access_token){const detail=d.error_description||d.error||d.message||"";throw new Error("Pipedream authentication failed ("+r.status+(detail?": "+detail:"")+")");}
  return String(d.access_token);
@@ -155,7 +161,7 @@ async function pipedreamApps(env:Env,query:string){
  const url=new URL("https://api.pipedream.com/v1/connect/apps");
  url.searchParams.set("limit","24");
  if(query.trim())url.searchParams.set("q",query.trim());
- const r=await fetch(url.toString(),{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const r=await fetchWithTimeout(url.toString(),{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok){const detail=d.message||d.error||"";throw new Error("Could not load Pipedream apps ("+r.status+(detail?": "+detail:"")+")");}
  const items=Array.isArray(d.data)?d.data:(Array.isArray(d)?d:[]);
@@ -165,7 +171,7 @@ async function pipedreamConnectLink(env:Env,userId:string,appSlug:string,request
  const token=await pipedreamAccessToken(env);if(!token)return null;
  const allowedOrigins=Array.from(new Set([env.APP_ORIGIN,"https://www.socialwatch.net","https://socialwatch.net"].filter(Boolean)));
  const redirectBase=(requestOrigin===env.APP_ORIGIN||requestOrigin==="https://socialwatch.net"||requestOrigin==="https://www.socialwatch.net")?requestOrigin:env.APP_ORIGIN;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":pipedreamEnv(env)},body:JSON.stringify({external_user_id:userId,app_id:appSlug,allowed_origins:allowedOrigins,success_redirect_uri:redirectBase+"/app?view=connections&pipedream=connected&app="+encodeURIComponent(appSlug),error_redirect_uri:redirectBase+"/app?view=connections&pipedream=error&app="+encodeURIComponent(appSlug),expires_in:900})});
+ const r=await fetchWithTimeout("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/tokens",{method:"POST",headers:{"authorization":"Bearer "+token,"content-type":"application/json","x-pd-environment":pipedreamEnv(env)},body:JSON.stringify({external_user_id:userId,app_id:appSlug,allowed_origins:allowedOrigins,success_redirect_uri:redirectBase+"/app?view=connections&pipedream=connected&app="+encodeURIComponent(appSlug),error_redirect_uri:redirectBase+"/app?view=connections&pipedream=error&app="+encodeURIComponent(appSlug),expires_in:900})});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok||!d.connect_link_url){const detail=d.message||d.error||"";throw new Error("Pipedream could not create a connection link ("+r.status+(detail?": "+detail:"")+")");}
  const linkUrl=new URL(String(d.connect_link_url));
@@ -174,7 +180,7 @@ async function pipedreamConnectLink(env:Env,userId:string,appSlug:string,request
 }
 async function pipedreamAccounts(env:Env,userId:string){
  const token=await pipedreamAccessToken(env);if(!token)return null;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId)+"/accounts",{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const r=await fetchWithTimeout("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId)+"/accounts",{headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok){const detail=d.message||d.error||"";throw new Error("Could not load connected accounts from Pipedream ("+r.status+(detail?": "+detail:"")+")");}
  return Array.isArray(d)?d:(Array.isArray(d.data)?d.data:[]);
@@ -184,7 +190,7 @@ async function pipedreamDeleteAccount(env:Env,userId:string,accountId:string){
  const owns=accounts.some((a:any)=>String(a.id)===accountId);
  if(!owns)return false;
  const token=await pipedreamAccessToken(env);if(!token)return null;
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const r=await fetchWithTimeout("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
  if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Could not disconnect account ("+r.status+(detail?": "+detail:"")+")");}
  return true;
 }
@@ -197,7 +203,7 @@ async function pipedreamRevokeAllAccounts(env:Env,userId:string){
  for(const account of accounts){
   const accountId=String(account.id||"");
   if(!accountId)continue;
-  const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+  const r=await fetchWithTimeout("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/accounts/"+encodeURIComponent(accountId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
   if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Pipedream could not revoke every connected account ("+r.status+(detail?": "+detail:"")+")");}
   revoked++;
  }
@@ -207,7 +213,7 @@ async function pipedreamDeleteUser(env:Env,userId:string){
  if(!env.PIPEDREAM_CLIENT_ID||!env.PIPEDREAM_CLIENT_SECRET||!env.PIPEDREAM_PROJECT_ID)return {configured:false};
  const token=await pipedreamAccessToken(env);
  if(!token)throw new Error("Pipedream credentials are unavailable.");
- const r=await fetch("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
+ const r=await fetchWithTimeout("https://api.pipedream.com/v1/connect/"+encodeURIComponent(env.PIPEDREAM_PROJECT_ID!)+"/users/"+encodeURIComponent(userId),{method:"DELETE",headers:{"authorization":"Bearer "+token,"x-pd-environment":pipedreamEnv(env)}});
  if(!r.ok){const d:any=await r.json().catch(()=>({}));const detail=d.message||d.error||"";throw new Error("Pipedream could not delete the external user ("+r.status+(detail?": "+detail:"")+")");}
  return {configured:true};
 }
@@ -216,7 +222,7 @@ async function pipedreamDeleteUser(env:Env,userId:string){
 async function revokeTikTokAccessToken(env:Env,accessToken:string){
  if(!tiktokClientKey(env)||!tiktokClientSecret(env))throw new Error("TikTok credentials are not configured; the external token was not revoked.");
  if(!accessToken)throw new Error("TikTok access token is missing; the external token was not revoked.");
- const r=await fetch("https://open.tiktokapis.com/v2/oauth/revoke/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded","cache-control":"no-cache"},body:new URLSearchParams({client_key:tiktokClientKey(env),client_secret:tiktokClientSecret(env),token:accessToken})});
+ const r=await fetchWithTimeout("https://open.tiktokapis.com/v2/oauth/revoke/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded","cache-control":"no-cache"},body:new URLSearchParams({client_key:tiktokClientKey(env),client_secret:tiktokClientSecret(env),token:accessToken})});
  const raw=await r.text();
  let data:any={};
  if(raw.trim()){try{data=JSON.parse(raw)}catch{data={error:"unparseable_response",error_description:raw.slice(0,300)}}}
@@ -280,7 +286,7 @@ async function tiktokCallback(req:Request,env:Env,u:URL){
  if(errParam)return fail(backOrigin,String(errParam));
  if(!code)return fail(backOrigin,"TikTok did not return an authorization code.");
  const form=new URLSearchParams({client_key:tiktokClientKey(env),client_secret:tiktokClientSecret(env),code,grant_type:"authorization_code",redirect_uri:tiktokRedirectUri(env)});
- const tr=await fetch("https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
+ const tr=await fetchWithTimeout("https://open.tiktokapis.com/v2/oauth/token/",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:form});
  const td:any=await tr.json().catch(()=>({}));
  if(!tr.ok||!td.access_token){
   const msg=td.error_description||td.error||td.message||("TikTok token error ("+tr.status+")");
@@ -288,7 +294,7 @@ async function tiktokCallback(req:Request,env:Env,u:URL){
  }
  let subject=String(td.open_id||"tiktok_user");
  try{
-  const ur=await fetch("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",{headers:{authorization:"Bearer "+td.access_token}});
+  const ur=await fetchWithTimeout("https://open.tiktokapis.com/v2/user/info/?fields=open_id,display_name",{headers:{authorization:"Bearer "+td.access_token}});
   const ud:any=await ur.json().catch(()=>({}));
   const name=ud?.data?.user?.display_name;
   if(name)subject=String(name)+(td.open_id?" ("+String(td.open_id).slice(0,8)+"…)":"");
@@ -306,7 +312,7 @@ async function youtubeChannel(accessToken:string){
  const url=new URL("https://www.googleapis.com/youtube/v3/channels");
  url.searchParams.set("part","snippet,statistics");
  url.searchParams.set("mine","true");
- const r=await fetch(url.toString(),{headers:{authorization:"Bearer "+accessToken}});
+ const r=await fetchWithTimeout(url.toString(),{headers:{authorization:"Bearer "+accessToken}});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error("YouTube channel lookup failed ("+r.status+(d?.error?.message?": "+String(d.error.message).slice(0,300):"")+").");
  const ch=Array.isArray(d.items)?d.items[0]:null;
@@ -325,7 +331,7 @@ async function youtubeChannel(accessToken:string){
  };
 }
 async function youtubeRefresh(env:Env,refreshToken:string){
- const r=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",refresh_token:refreshToken,grant_type:"refresh_token"})});
+ const r=await fetchWithTimeout("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",refresh_token:refreshToken,grant_type:"refresh_token"})});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok||!d.access_token)throw new Error("Google token refresh failed ("+r.status+(d.error_description||d.error?": "+String(d.error_description||d.error).slice(0,300):"")+").");
  return d;
@@ -333,7 +339,7 @@ async function youtubeRefresh(env:Env,refreshToken:string){
 async function revokeYouTubeToken(env:Env,token:string){
  if(!youtubeConfigured(env))throw new Error("Google credentials are not configured; the external token was not revoked.");
  if(!token)throw new Error("YouTube token is missing; the external token was not revoked.");
- const r=await fetch("https://oauth2.googleapis.com/revoke",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({token})});
+ const r=await fetchWithTimeout("https://oauth2.googleapis.com/revoke",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({token})});
  if(!r.ok){const d:any=await r.json().catch(()=>({}));throw new Error("Google token revocation failed ("+r.status+(d.error_description||d.error?": "+String(d.error_description||d.error).slice(0,300):"")+").");}
  return true;
 }
@@ -388,7 +394,7 @@ async function youtubeCallback(req:Request,env:Env,u:URL){
  if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"YouTube sign-in timed out. Please try again.");
  if(errParam)return fail(backOrigin,String(errParam));
  if(!code)return fail(backOrigin,"Google did not return an authorization code.");
- const tr=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",redirect_uri:youtubeRedirectUri(env),grant_type:"authorization_code"})});
+ const tr=await fetchWithTimeout("https://oauth2.googleapis.com/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({code,client_id:env.GOOGLE_CLIENT_ID||"",client_secret:env.GOOGLE_CLIENT_SECRET||"",redirect_uri:youtubeRedirectUri(env),grant_type:"authorization_code"})});
  const td:any=await tr.json().catch(()=>({}));
  if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("Google token error ("+tr.status+")")));
  let channel:any=null;
@@ -414,7 +420,7 @@ async function metaGraph(env:Env,path:string,accessToken:string,params:Record<st
  const url=new URL("https://graph.facebook.com/"+metaGraphVersion(env)+path);
  for(const [k,v] of Object.entries(params))url.searchParams.set(k,v);
  url.searchParams.set("access_token",accessToken);
- const r=await fetch(url.toString(),{method});
+ const r=await fetchWithTimeout(url.toString(),{method});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok||d?.error)throw new Error("Meta Graph request failed ("+r.status+(d?.error?.message?": "+String(d.error.message).slice(0,300):"")+").");
  return d;
@@ -504,7 +510,7 @@ async function metaCallback(req:Request,env:Env,u:URL){
  tokenUrl.searchParams.set("client_secret",env.META_APP_SECRET||"");
  tokenUrl.searchParams.set("redirect_uri",metaRedirectUri(env));
  tokenUrl.searchParams.set("code",code);
- const tr=await fetch(tokenUrl.toString());
+ const tr=await fetchWithTimeout(tokenUrl.toString());
  const td:any=await tr.json().catch(()=>({}));
  if(!tr.ok||!td.access_token)return fail(backOrigin,String(td?.error?.message||("Meta token error ("+tr.status+")")));
  let accessToken=String(td.access_token);
@@ -517,7 +523,7 @@ async function metaCallback(req:Request,env:Env,u:URL){
   longUrl.searchParams.set("client_id",env.META_APP_ID||"");
   longUrl.searchParams.set("client_secret",env.META_APP_SECRET||"");
   longUrl.searchParams.set("fb_exchange_token",accessToken);
-  const lr=await fetch(longUrl.toString());
+  const lr=await fetchWithTimeout(longUrl.toString());
   const ld:any=await lr.json().catch(()=>({}));
   if(lr.ok&&ld.access_token){accessToken=String(ld.access_token);expiresIn=Number(ld.expires_in||expiresIn);}
  }catch{}
@@ -538,7 +544,7 @@ const linkedinConfigured=(env:Env)=>Boolean(env.LINKEDIN_CLIENT_ID&&env.LINKEDIN
 const linkedinScopes=(env:Env)=>(env.LINKEDIN_SCOPES||"openid profile email").trim();
 const linkedinRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/linkedin/callback";
 async function linkedinProfile(accessToken:string){
- const r=await fetch("https://api.linkedin.com/v2/userinfo",{headers:{authorization:"Bearer "+accessToken}});
+ const r=await fetchWithTimeout("https://api.linkedin.com/v2/userinfo",{headers:{authorization:"Bearer "+accessToken}});
  const d:any=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error("LinkedIn profile lookup failed ("+r.status+(d?.message?": "+String(d.message).slice(0,300):"") +").");
  const clean=(v:any)=>{const t=String(v??"").trim();return t==="undefined"||t==="null"?"":t;};
@@ -554,7 +560,7 @@ async function linkedinProfile(accessToken:string){
 async function revokeLinkedInToken(env:Env,token:string){
  if(!linkedinConfigured(env))throw new Error("LinkedIn credentials are not configured; the external token was not revoked.");
  if(!token)throw new Error("LinkedIn token is missing; the external token was not revoked.");
- const r=await fetch("https://www.linkedin.com/oauth/v2/revoke",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.LINKEDIN_CLIENT_ID||"",client_secret:env.LINKEDIN_CLIENT_SECRET||"",token})});
+ const r=await fetchWithTimeout("https://www.linkedin.com/oauth/v2/revoke",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:env.LINKEDIN_CLIENT_ID||"",client_secret:env.LINKEDIN_CLIENT_SECRET||"",token})});
  if(!r.ok){const d:any=await r.json().catch(()=>({}));throw new Error("LinkedIn token revocation failed ("+r.status+(d.error_description||d.error?": "+String(d.error_description||d.error).slice(0,300):"") +").");}
  return true;
 }
@@ -606,7 +612,7 @@ async function linkedinCallback(req:Request,env:Env,u:URL){
  if(!parsed?.u||Number(parsed?.exp||0)<unix())return fail(backOrigin,"LinkedIn sign-in timed out. Please try again.");
  if(errParam)return fail(backOrigin,String(errParam));
  if(!code)return fail(backOrigin,"LinkedIn did not return an authorization code.");
- const tr=await fetch("https://www.linkedin.com/oauth/v2/accessToken",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:linkedinRedirectUri(env),client_id:env.LINKEDIN_CLIENT_ID||"",client_secret:env.LINKEDIN_CLIENT_SECRET||""})});
+ const tr=await fetchWithTimeout("https://www.linkedin.com/oauth/v2/accessToken",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:linkedinRedirectUri(env),client_id:env.LINKEDIN_CLIENT_ID||"",client_secret:env.LINKEDIN_CLIENT_SECRET||""})});
  const td:any=await tr.json().catch(()=>({}));
  if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("LinkedIn token error ("+tr.status+")")));
  let profile:any=null;
@@ -638,7 +644,7 @@ async function snapchatProfile(accessToken:string){
  let lastStatus=0;
  for(const host of ["https://kit.snapchat.com/v1/me","https://api.snapkit.com/v1/me"]){
   try{
-   const r=await fetch(host,{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},body:JSON.stringify({query:"{me{displayName externalId bitmoji{avatar}}}"})});
+   const r=await fetchWithTimeout(host,{method:"POST",headers:{authorization:"Bearer "+accessToken,"content-type":"application/json"},body:JSON.stringify({query:"{me{displayName externalId bitmoji{avatar}}}"})});
    lastStatus=r.status;
    const d:any=await r.json().catch(()=>({}));
    const me=d?.data?.me||d?.me||d?.data||null;
@@ -736,7 +742,7 @@ async function snapchatCallback(req:Request,env:Env,u:URL){
  if(!code)return fail(backOrigin,"Snapchat did not return an authorization code.");
  let td:any={};
  try{
-  const tr=await fetch("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:(env.SNAPCHAT_CLIENT_ID||"").trim(),code_verifier:verifier})});
+  const tr=await fetchWithTimeout("https://accounts.snapchat.com/accounts/oauth2/token",{method:"POST",headers:{"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:snapchatRedirectUri(env),client_id:(env.SNAPCHAT_CLIENT_ID||"").trim(),code_verifier:verifier})});
   td=await tr.json().catch(()=>({}));
   if(!tr.ok||!td.access_token){console.error("snapchat token exchange failed",tr.status,td?.error||"");await snapchatAudit(env,String(parsed.u),"snapchat_token_exchange_failed",{status:tr.status,error:String(td?.error||""),error_description:String(td?.error_description||"").slice(0,300)});return fail(backOrigin,"Snapchat approved the connection but Social Watch could not finish it: "+String(td.error_description||td.error||("token error "+tr.status))+". Please click Connect Snapchat again.");}
  }catch(e){console.error("snapchat token exchange exception",e);return fail(backOrigin,"Snapchat approved the connection but the token exchange failed. Please click Connect Snapchat again.");}
@@ -763,18 +769,18 @@ const basicAuth=(id:string,secret:string)=>"Basic "+btoa(id+":"+secret);
 async function oauthStateTable(env:Env){await env.DB.prepare("CREATE TABLE IF NOT EXISTS oauth_states(state_hash TEXT PRIMARY KEY,provider TEXT NOT NULL,user_id TEXT NOT NULL,origin TEXT NOT NULL,verifier_ciphertext TEXT NOT NULL,expires_at INTEGER NOT NULL)").run();}
 async function storeOAuthState(env:Env,provider:string,state:string,userId:string,origin:string,verifier:string,key:string){await oauthStateTable(env);await env.DB.prepare("DELETE FROM oauth_states WHERE expires_at<?").bind(unix()).run();await env.DB.prepare("INSERT INTO oauth_states(state_hash,provider,user_id,origin,verifier_ciphertext,expires_at) VALUES(?,?,?,?,?,?)").bind(await digest(provider+"-state:"+state),provider,userId,origin,await encryptToken(key,verifier),unix()+600).run();}
 async function takeOAuthState(env:Env,provider:string,state:string,key:string){await oauthStateTable(env);const row=await env.DB.prepare("SELECT user_id,origin,verifier_ciphertext,expires_at FROM oauth_states WHERE state_hash=? AND provider=?").bind(await digest(provider+"-state:"+state),provider).first<any>();if(!row)return null;await env.DB.prepare("DELETE FROM oauth_states WHERE state_hash=?").bind(await digest(provider+"-state:"+state)).run();if(Number(row.expires_at||0)<unix())return null;return {u:row.user_id,o:row.origin,verifier:await decryptToken(key,String(row.verifier_ciphertext||""))};}
-async function xProfile(accessToken:string){const r=await fetch("https://api.twitter.com/2/users/me?user.fields=profile_image_url,username,name,public_metrics,description,url",{headers:{authorization:"Bearer "+accessToken}});const d:any=await r.json().catch(()=>({}));if(!r.ok||!d?.data)throw new Error("X profile lookup failed ("+r.status+"). X API credits/approval may be required.");const u=d.data;return {x_id:String(u.id||""),name:String(u.name||""),username:String(u.username||""),picture_url:String(u.profile_image_url||""),description:String(u.description||""),public_metrics:u.public_metrics||{},fetched_at:new Date().toISOString()};}
+async function xProfile(accessToken:string){const r=await fetchWithTimeout("https://api.twitter.com/2/users/me?user.fields=profile_image_url,username,name,public_metrics,description,url",{headers:{authorization:"Bearer "+accessToken}});const d:any=await r.json().catch(()=>({}));if(!r.ok||!d?.data)throw new Error("X profile lookup failed ("+r.status+"). X API credits/approval may be required.");const u=d.data;return {x_id:String(u.id||""),name:String(u.name||""),username:String(u.username||""),picture_url:String(u.profile_image_url||""),description:String(u.description||""),public_metrics:u.public_metrics||{},fetched_at:new Date().toISOString()};}
 async function xStart(req:Request,env:Env,u:URL,user:any){const backOrigin=safeAppOrigin(u.origin,env);if(!user)return Response.redirect(backOrigin+"/app?view=connections&x=error&reason="+encodeURIComponent("Sign in first, then connect X."),302);if(!xConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&x=error&reason="+encodeURIComponent("X app keys are not saved in Cloudflare yet (X_CLIENT_ID / X_CLIENT_SECRET)."),302);const state=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));const verifier=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));try{await storeOAuthState(env,"x",state,String(user.id),backOrigin,verifier,(env.X_CLIENT_SECRET||"").trim());}catch{return Response.redirect(backOrigin+"/app?view=connections&x=error&reason="+encodeURIComponent("Could not start X sign-in. Please try again."),302);}const challenge=b64uBytes(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(verifier))));const auth=new URL("https://twitter.com/i/oauth2/authorize");auth.searchParams.set("response_type","code");auth.searchParams.set("client_id",(env.X_CLIENT_ID||"").trim());auth.searchParams.set("redirect_uri",xRedirectUri(env));auth.searchParams.set("scope",xScopes(env));auth.searchParams.set("state",state);auth.searchParams.set("code_challenge",challenge);auth.searchParams.set("code_challenge_method","S256");return new Response(null,{status:302,headers:{location:auth.toString(),"cache-control":"no-store","set-cookie":"sw_x_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u)}});}
-async function xCallback(req:Request,env:Env,u:URL){const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";const clearCookie="sw_x_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);const fail=(o:string,reason:string)=>new Response(null,{status:302,headers:{location:o+"/app?view=connections&x=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});if(!xConfigured(env))return fail(fallbackOrigin,"X app keys are not configured in Cloudflare.");const errParam=u.searchParams.get("error_description")||u.searchParams.get("error");const code=u.searchParams.get("code")||"";const state=u.searchParams.get("state")||"";if(!state)return fail(fallbackOrigin,"X security check expired. Please click Connect X again.");let parsed:any=null;try{parsed=await takeOAuthState(env,"x",state,(env.X_CLIENT_SECRET||"").trim());}catch{}if(!parsed?.u||!parsed?.verifier)return fail(fallbackOrigin,"X security check expired. Please click Connect X again in this same browser.");const backOrigin=safeAppOrigin(String(parsed.o||""),env);if(errParam)return fail(backOrigin,String(errParam));if(!code)return fail(backOrigin,"X did not return an authorization code.");const tr=await fetch("https://api.twitter.com/2/oauth2/token",{method:"POST",headers:{authorization:basicAuth((env.X_CLIENT_ID||"").trim(),(env.X_CLIENT_SECRET||"").trim()),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:xRedirectUri(env),code_verifier:String(parsed.verifier)})});const td:any=await tr.json().catch(()=>({}));if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("X token error ("+tr.status+"). X API credits/approval may be required.")));let profile:any=null,profileError="";try{profile=await xProfile(String(td.access_token));}catch(e){profileError=e instanceof Error?e.message:"X profile lookup failed.";}const subject=profile?.username?"@"+profile.username:(profile?.name||"X account");const scopes=String(td.scope||xScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);const encrypted=await encryptToken((env.X_CLIENT_SECRET||"").trim(),JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",x_id:profile?.x_id||"",expires_at:unix()+Number(td.expires_in||0)}));await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='x' AND status='active'").bind(String(parsed.u)).run();await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"x",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{profile_error:profileError})).run();return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&x=connected","cache-control":"no-store","set-cookie":clearCookie}});}
+async function xCallback(req:Request,env:Env,u:URL){const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";const clearCookie="sw_x_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);const fail=(o:string,reason:string)=>new Response(null,{status:302,headers:{location:o+"/app?view=connections&x=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});if(!xConfigured(env))return fail(fallbackOrigin,"X app keys are not configured in Cloudflare.");const errParam=u.searchParams.get("error_description")||u.searchParams.get("error");const code=u.searchParams.get("code")||"";const state=u.searchParams.get("state")||"";if(!state)return fail(fallbackOrigin,"X security check expired. Please click Connect X again.");let parsed:any=null;try{parsed=await takeOAuthState(env,"x",state,(env.X_CLIENT_SECRET||"").trim());}catch{}if(!parsed?.u||!parsed?.verifier)return fail(fallbackOrigin,"X security check expired. Please click Connect X again in this same browser.");const backOrigin=safeAppOrigin(String(parsed.o||""),env);if(errParam)return fail(backOrigin,String(errParam));if(!code)return fail(backOrigin,"X did not return an authorization code.");const tr=await fetchWithTimeout("https://api.twitter.com/2/oauth2/token",{method:"POST",headers:{authorization:basicAuth((env.X_CLIENT_ID||"").trim(),(env.X_CLIENT_SECRET||"").trim()),"content-type":"application/x-www-form-urlencoded"},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:xRedirectUri(env),code_verifier:String(parsed.verifier)})});const td:any=await tr.json().catch(()=>({}));if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error_description||td.error||("X token error ("+tr.status+"). X API credits/approval may be required.")));let profile:any=null,profileError="";try{profile=await xProfile(String(td.access_token));}catch(e){profileError=e instanceof Error?e.message:"X profile lookup failed.";}const subject=profile?.username?"@"+profile.username:(profile?.name||"X account");const scopes=String(td.scope||xScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);const encrypted=await encryptToken((env.X_CLIENT_SECRET||"").trim(),JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",x_id:profile?.x_id||"",expires_at:unix()+Number(td.expires_in||0)}));await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='x' AND status='active'").bind(String(parsed.u)).run();await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"x",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{profile_error:profileError})).run();return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&x=connected","cache-control":"no-store","set-cookie":clearCookie}});}
 // Direct Reddit OAuth2. Scope: identity only. Code is ready, but Reddit
 // commercial use requires written permission/contract before public use.
 const redditConfigured=(env:Env)=>Boolean((env.REDDIT_CLIENT_ID||"").trim()&&(env.REDDIT_CLIENT_SECRET||"").trim());
 const redditScopes=(env:Env)=>(env.REDDIT_SCOPES||"identity").trim();
 const redditRedirectUri=(env:Env)=>(env.APP_ORIGIN||"https://www.socialwatch.net").replace(/\/+$/,"")+"/api/connections/reddit/callback";
 const redditUA=(env:Env)=>(env.REDDIT_USER_AGENT||"web:socialwatch.net:1.0").trim();
-async function redditProfile(env:Env,accessToken:string){const r=await fetch("https://oauth.reddit.com/api/v1/me",{headers:{authorization:"Bearer "+accessToken,"user-agent":redditUA(env)}});const d:any=await r.json().catch(()=>({}));if(!r.ok||!d?.name)throw new Error("Reddit profile lookup failed ("+r.status+").");return {reddit_id:String(d.id||""),name:String(d.name||""),username:String(d.name||""),picture_url:String(d.icon_img||d.snoovatar_img||""),link_karma:d.link_karma??null,comment_karma:d.comment_karma??null,created_utc:d.created_utc??null,fetched_at:new Date().toISOString()};}
+async function redditProfile(env:Env,accessToken:string){const r=await fetchWithTimeout("https://oauth.reddit.com/api/v1/me",{headers:{authorization:"Bearer "+accessToken,"user-agent":redditUA(env)}});const d:any=await r.json().catch(()=>({}));if(!r.ok||!d?.name)throw new Error("Reddit profile lookup failed ("+r.status+").");return {reddit_id:String(d.id||""),name:String(d.name||""),username:String(d.name||""),picture_url:String(d.icon_img||d.snoovatar_img||""),link_karma:d.link_karma??null,comment_karma:d.comment_karma??null,created_utc:d.created_utc??null,fetched_at:new Date().toISOString()};}
 async function redditStart(req:Request,env:Env,u:URL,user:any){const backOrigin=safeAppOrigin(u.origin,env);if(!user)return Response.redirect(backOrigin+"/app?view=connections&reddit=error&reason="+encodeURIComponent("Sign in first, then connect Reddit."),302);if(!redditConfigured(env))return Response.redirect(backOrigin+"/app?view=connections&reddit=error&reason="+encodeURIComponent("Reddit app keys are not saved in Cloudflare yet (REDDIT_CLIENT_ID / REDDIT_CLIENT_SECRET), and Reddit commercial permission is still required before public use."),302);const state=b64uBytes(crypto.getRandomValues(new Uint8Array(32)));try{await storeOAuthState(env,"reddit",state,String(user.id),backOrigin,"reddit",(env.REDDIT_CLIENT_SECRET||"").trim());}catch{return Response.redirect(backOrigin+"/app?view=connections&reddit=error&reason="+encodeURIComponent("Could not start Reddit sign-in. Please try again."),302);}const auth=new URL("https://www.reddit.com/api/v1/authorize");auth.searchParams.set("client_id",(env.REDDIT_CLIENT_ID||"").trim());auth.searchParams.set("response_type","code");auth.searchParams.set("state",state);auth.searchParams.set("redirect_uri",redditRedirectUri(env));auth.searchParams.set("duration","permanent");auth.searchParams.set("scope",redditScopes(env));return new Response(null,{status:302,headers:{location:auth.toString(),"cache-control":"no-store","set-cookie":"sw_reddit_state="+state+"; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600"+cookieDomainAttr(u)}});}
-async function redditCallback(req:Request,env:Env,u:URL){const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";const clearCookie="sw_reddit_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);const fail=(o:string,reason:string)=>new Response(null,{status:302,headers:{location:o+"/app?view=connections&reddit=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});if(!redditConfigured(env))return fail(fallbackOrigin,"Reddit app keys are not configured in Cloudflare.");const errParam=u.searchParams.get("error");const code=u.searchParams.get("code")||"";const state=u.searchParams.get("state")||"";if(!state)return fail(fallbackOrigin,"Reddit security check expired. Please click Connect Reddit again.");let parsed:any=null;try{parsed=await takeOAuthState(env,"reddit",state,(env.REDDIT_CLIENT_SECRET||"").trim());}catch{}if(!parsed?.u)return fail(fallbackOrigin,"Reddit security check expired. Please click Connect Reddit again in this same browser.");const backOrigin=safeAppOrigin(String(parsed.o||""),env);if(errParam)return fail(backOrigin,String(errParam));if(!code)return fail(backOrigin,"Reddit did not return an authorization code.");const tr=await fetch("https://www.reddit.com/api/v1/access_token",{method:"POST",headers:{authorization:basicAuth((env.REDDIT_CLIENT_ID||"").trim(),(env.REDDIT_CLIENT_SECRET||"").trim()),"content-type":"application/x-www-form-urlencoded","user-agent":redditUA(env)},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:redditRedirectUri(env)})});const td:any=await tr.json().catch(()=>({}));if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error||("Reddit token error ("+tr.status+")")));let profile:any=null,profileError="";try{profile=await redditProfile(env,String(td.access_token));}catch(e){profileError=e instanceof Error?e.message:"Reddit profile lookup failed.";}const subject=profile?.username?"u/"+profile.username:"Reddit account";const scopes=String(td.scope||redditScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);const encrypted=await encryptToken((env.REDDIT_CLIENT_SECRET||"").trim(),JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",reddit_id:profile?.reddit_id||"",expires_at:unix()+Number(td.expires_in||0)}));await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='reddit' AND status='active'").bind(String(parsed.u)).run();await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"reddit",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{profile_error:profileError})).run();return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&reddit=connected","cache-control":"no-store","set-cookie":clearCookie}});}
+async function redditCallback(req:Request,env:Env,u:URL){const fallbackOrigin=env.APP_ORIGIN||"https://www.socialwatch.net";const clearCookie="sw_reddit_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0"+cookieDomainAttr(u);const fail=(o:string,reason:string)=>new Response(null,{status:302,headers:{location:o+"/app?view=connections&reddit=error&reason="+encodeURIComponent(reason),"cache-control":"no-store","set-cookie":clearCookie}});if(!redditConfigured(env))return fail(fallbackOrigin,"Reddit app keys are not configured in Cloudflare.");const errParam=u.searchParams.get("error");const code=u.searchParams.get("code")||"";const state=u.searchParams.get("state")||"";if(!state)return fail(fallbackOrigin,"Reddit security check expired. Please click Connect Reddit again.");let parsed:any=null;try{parsed=await takeOAuthState(env,"reddit",state,(env.REDDIT_CLIENT_SECRET||"").trim());}catch{}if(!parsed?.u)return fail(fallbackOrigin,"Reddit security check expired. Please click Connect Reddit again in this same browser.");const backOrigin=safeAppOrigin(String(parsed.o||""),env);if(errParam)return fail(backOrigin,String(errParam));if(!code)return fail(backOrigin,"Reddit did not return an authorization code.");const tr=await fetchWithTimeout("https://www.reddit.com/api/v1/access_token",{method:"POST",headers:{authorization:basicAuth((env.REDDIT_CLIENT_ID||"").trim(),(env.REDDIT_CLIENT_SECRET||"").trim()),"content-type":"application/x-www-form-urlencoded","user-agent":redditUA(env)},body:new URLSearchParams({grant_type:"authorization_code",code,redirect_uri:redditRedirectUri(env)})});const td:any=await tr.json().catch(()=>({}));if(!tr.ok||!td.access_token)return fail(backOrigin,String(td.error||("Reddit token error ("+tr.status+")")));let profile:any=null,profileError="";try{profile=await redditProfile(env,String(td.access_token));}catch(e){profileError=e instanceof Error?e.message:"Reddit profile lookup failed.";}const subject=profile?.username?"u/"+profile.username:"Reddit account";const scopes=String(td.scope||redditScopes(env)).split(/[ ,]+/).map((x:string)=>x.trim()).filter(Boolean);const encrypted=await encryptToken((env.REDDIT_CLIENT_SECRET||"").trim(),JSON.stringify({access_token:td.access_token,refresh_token:td.refresh_token||"",reddit_id:profile?.reddit_id||"",expires_at:unix()+Number(td.expires_in||0)}));await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE user_id=? AND provider='reddit' AND status='active'").bind(String(parsed.u)).run();await env.DB.prepare("INSERT INTO social_connections(id,user_id,provider,provider_subject,scopes_json,token_ciphertext,metadata_json,status,last_sync_at) VALUES(?,?,?,?,?,?,?,'active',strftime('%Y-%m-%dT%H:%M:%fZ','now'))").bind(id(),String(parsed.u),"reddit",subject,JSON.stringify(scopes),encrypted,JSON.stringify(profile||{profile_error:profileError})).run();return new Response(null,{status:302,headers:{location:backOrigin+"/app?view=connections&reddit=connected","cache-control":"no-store","set-cookie":clearCookie}});}
 
 
 async function stripeWebhook(req:Request,env:Env){
@@ -884,13 +890,102 @@ async function leadUnsubscribe(req:Request,env:Env,origin:string){
  await env.DB.prepare("UPDATE email_leads SET unsubscribed_at=? WHERE email=?").bind(new Date().toISOString(),email).run();
  return json({ok:true,message:"Unsubscribed. You will not receive update emails."},200,origin);
 }
-export default {async fetch(req:Request,env:Env):Promise<Response>{
+
+// Health semantics (schema v2, backward compatible: every v1 flat field is
+// still present with the same meaning):
+//  - status "ok": core components (database, email auth, billing, advisor)
+//    configured and database responding within latency budget.
+//  - status "degraded" (HTTP 200, ok:true): core serving, but a core
+//    component is unconfigured, a core table is missing, or DB is slow.
+//  - status "down" (HTTP 503, ok:false): database unreachable/timed out.
+// Optional providers awaiting external approval (Meta, Reddit) and the
+// intentionally development-only Pipedream environment are reported
+// honestly as provider_pending / development_only and do NOT degrade
+// status: they are known external blocks, not outages. No secret values,
+// key material, or account identifiers are ever included.
+const CORE_TABLES=["users","sessions","subscriptions","social_connections","email_leads","analytics_events"];
+async function healthResponse(req:Request,env:Env,allowed:string):Promise<Response>{
+ const started=performance.now();
+ const provider=(configured:boolean,pending=false)=>({configured,status:configured?"configured":(pending?"provider_pending":"not_configured")});
+ const integrations={
+  tiktok:provider(Boolean(tiktokClientKey(env)&&tiktokClientSecret(env))),
+  youtube:provider(youtubeConfigured(env)),
+  meta:provider(metaConfigured(env),true),
+  linkedin:provider(linkedinConfigured(env)),
+  snapchat:provider(snapchatConfigured(env)),
+  x:provider(xConfigured(env)),
+  reddit:provider(redditConfigured(env),true),
+ };
+ const pipedreamConfigured=Boolean(env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID);
+ const flat={
+  service:"social-watch-api",
+  email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),
+  billing_enabled:billingConfigured(env),
+  stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),
+  social_integrations_enabled:Boolean(pipedreamConfigured||Object.values(integrations).some(i=>i.configured)),
+  pipedream_environment:pipedreamEnv(env),
+  tiktok_configured:integrations.tiktok.configured,
+  youtube_configured:integrations.youtube.configured,
+  meta_configured:integrations.meta.configured,
+  linkedin_configured:integrations.linkedin.configured,
+  snapchat_configured:integrations.snapchat.configured,
+  x_configured:integrations.x.configured,
+  reddit_configured:integrations.reddit.configured,
+  advisor_configured:Boolean(env.AI),
+ };
+ const build={version:API_VERSION,health_schema:HEALTH_SCHEMA,commit:env.BUILD_SHA||null};
+ const finish=(body:any,status:number)=>{
+  body.response_time_ms=Math.round(performance.now()-started);
+  const res=json(body,status,allowed,{"x-api-version":API_VERSION,"server-timing":`health;dur=${body.response_time_ms}`});
+  return req.method==="HEAD"?new Response(null,{status:res.status,headers:res.headers}):res;
+ };
+ let dbLatencyMs:number|null=null,missingTables:string[]=[];
+ try{
+  const dbStarted=performance.now();
+  const probe=env.DB.prepare(`SELECT count(*) AS n FROM sqlite_master WHERE type='table' AND name IN (${CORE_TABLES.map(t=>"'"+t+"'").join(",")})`).first<any>();
+  const row=await Promise.race([probe,new Promise((_,reject)=>setTimeout(()=>reject(new Error("database_timeout")),2000))]) as any;
+  dbLatencyMs=Math.round(performance.now()-dbStarted);
+  if(Number(row?.n||0)<CORE_TABLES.length){
+   const names=await env.DB.prepare("SELECT name FROM sqlite_master WHERE type='table'").all();
+   const present=new Set((names.results||[]).map((r:any)=>String(r.name)));
+   missingTables=CORE_TABLES.filter(t=>!present.has(t));
+  }
+ }catch{
+  return finish({ok:false,status:"down",database:"unavailable",timestamp:new Date().toISOString(),build,...flat,
+   components:{database:{status:"down",latency_ms:null}},
+   pending_providers:Object.entries(integrations).filter(([,i])=>i.status==="provider_pending").map(([k])=>k)},503);
+ }
+ const coreOk=flat.email_auth_configured&&flat.billing_enabled&&flat.advisor_configured;
+ const slowDb=dbLatencyMs!==null&&dbLatencyMs>1000;
+ const degraded=!coreOk||missingTables.length>0||slowDb;
+ return finish({
+  ok:true,
+  status:degraded?"degraded":"ok",
+  database:"connected",
+  timestamp:new Date().toISOString(),
+  build,
+  ...flat,
+  components:{
+   database:{status:slowDb?"slow":"connected",latency_ms:dbLatencyMs,missing_tables:missingTables},
+   email_auth:{status:flat.email_auth_configured?"configured":"not_configured"},
+   billing:{status:flat.billing_enabled?"enabled":"not_configured",stripe_webhook:flat.stripe_webhook_configured?"configured":"not_configured"},
+   advisor:{status:flat.advisor_configured?"configured":"not_configured"},
+   pipedream:{configured:pipedreamConfigured,environment:pipedreamEnv(env),status:!pipedreamConfigured?"not_configured":(pipedreamEnv(env)==="production"?"production":"development_only")},
+   integrations,
+  },
+  pending_providers:Object.entries(integrations).filter(([,i])=>i.status==="provider_pending").map(([k])=>k),
+ },200);
+}
+async function handleRequest(req:Request,env:Env):Promise<Response>{
  const u=new URL(req.url),origin=req.headers.get("Origin")||"",allowed=(origin===env.APP_ORIGIN||origin==="https://socialwatch.net"||origin==="https://www.socialwatch.net")?origin:"";
  if(u.pathname==="/api/stripe/webhook"&&req.method==="POST")return stripeWebhook(req,env);
+ if(u.pathname==="/api/health"){
+  if(req.method==="GET"||req.method==="HEAD")return healthResponse(req,env,allowed);
+  return json({error:"method_not_allowed"},405,allowed,{allow:"GET, HEAD"});
+ }
  if(req.method==="OPTIONS")return allowed?new Response(null,{status:204,headers:{"access-control-allow-origin":allowed,"access-control-allow-credentials":"true","access-control-allow-methods":"GET,POST,DELETE,OPTIONS","access-control-allow-headers":"content-type","access-control-max-age":"600","vary":"Origin"}}):new Response(null,{status:403});
  if(req.method==="POST" && u.pathname!=="/api/stripe/webhook" && !allowed)return json({error:"origin_not_allowed"},403);
  if(req.method==="DELETE" && origin && !allowed)return json({error:"origin_not_allowed"},403);
- if(u.pathname==="/api/health"&&req.method==="GET"){try{await env.DB.prepare("SELECT 1").first();return json({ok:true,service:"social-watch-api",database:"connected",email_auth_configured:Boolean(env.RESEND_API_KEY&&env.AUTH_FROM_EMAIL),billing_enabled:env.BILLING_ENABLED==="true"&&Boolean(env.STRIPE_SECRET_KEY&&env.STRIPE_PRICE_ID&&env.STRIPE_WEBHOOK_SECRET),stripe_webhook_configured:Boolean(env.STRIPE_WEBHOOK_SECRET),social_integrations_enabled:Boolean((env.PIPEDREAM_CLIENT_ID&&env.PIPEDREAM_CLIENT_SECRET&&env.PIPEDREAM_PROJECT_ID)||(tiktokClientKey(env)&&tiktokClientSecret(env))||youtubeConfigured(env)||metaConfigured(env)||linkedinConfigured(env)||snapchatConfigured(env)||xConfigured(env)||redditConfigured(env)),pipedream_environment:pipedreamEnv(env),tiktok_configured:Boolean(tiktokClientKey(env)&&tiktokClientSecret(env)),youtube_configured:youtubeConfigured(env),meta_configured:metaConfigured(env),linkedin_configured:linkedinConfigured(env),snapchat_configured:snapchatConfigured(env),x_configured:xConfigured(env),reddit_configured:redditConfigured(env),advisor_configured:Boolean(env.AI)},200,allowed)}catch{return json({ok:false,service:"social-watch-api",database:"unavailable"},503,allowed)}}
  if(u.pathname==="/api/auth/request-code"&&req.method==="POST")return requestCode(req,env,allowed);
  if(u.pathname==="/api/auth/verify-code"&&req.method==="POST")return verifyCode(req,env,allowed,u);
  if(u.pathname==="/api/auth/logout"&&req.method==="POST"){const t=cookie(req,"sw_session");if(t)await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await digest(t)).run();return json({ok:true},200,allowed,{"set-cookie":"sw_session=; Path=/; HttpOnly; Secure; SameSite=None; Max-Age=0"+cookieDomainAttr(u)});}
@@ -1078,7 +1173,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
    if(!observations.ok)return json({error:"observations_unavailable"},observations.status,allowed);
    const data:any=await observations.json();
    const evidence=JSON.stringify({observation_count:data.observation_count,patterns:data.patterns,methodology:data.methodology}).slice(0,24000);
-   const response=await fetch("https://api.openai.com/v1/responses",{method:"POST",headers:{"authorization":"Bearer "+env.OPENAI_API_KEY,"content-type":"application/json"},body:JSON.stringify({model:"gpt-5.4-mini",instructions:"You are Social Watch's evidence-summary assistant. Summarize only the supplied owner-submitted public-reference metadata. Clearly separate observed facts from cautious interpretations. State that records are unverified unless independently verified. Never infer identity, relationships, intent, private contact, or that matching handles across platforms belong to the same person. Do not invent facts. If evidence is sparse, say so. Keep the summary concise and include limitations.",input:"Create a concise, neutral summary of these Social Watch observations:\n"+evidence,max_output_tokens:500})});
+   const response=await fetchWithTimeout("https://api.openai.com/v1/responses",{method:"POST",headers:{"authorization":"Bearer "+env.OPENAI_API_KEY,"content-type":"application/json"},body:JSON.stringify({model:"gpt-5.4-mini",instructions:"You are Social Watch's evidence-summary assistant. Summarize only the supplied owner-submitted public-reference metadata. Clearly separate observed facts from cautious interpretations. State that records are unverified unless independently verified. Never infer identity, relationships, intent, private contact, or that matching handles across platforms belong to the same person. Do not invent facts. If evidence is sparse, say so. Keep the summary concise and include limitations.",input:"Create a concise, neutral summary of these Social Watch observations:\n"+evidence,max_output_tokens:500})});
    const result:any=await response.json().catch(()=>({}));
    if(!response.ok)return json({error:"openai_request_failed",message:"The AI summary service could not complete the request.",status:response.status},502,allowed);
    const summary=String(result.output_text||((result.output||[]).flatMap((item:any)=>item.content||[]).map((part:any)=>part.text||"").join("\n"))||"").trim();
@@ -1221,7 +1316,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   try{
    const secret=provider==="x"?(env.X_CLIENT_SECRET||"").trim():(env.REDDIT_CLIENT_SECRET||"").trim();
    const clientId=provider==="x"?(env.X_CLIENT_ID||"").trim():(env.REDDIT_CLIENT_ID||"").trim();
-   if(secret&&clientId&&row.token_ciphertext){const parsed=JSON.parse(await decryptToken(secret,String(row.token_ciphertext)));const token=String(parsed?.refresh_token||parsed?.access_token||"");if(token){const url=provider==="x"?"https://api.twitter.com/2/oauth2/revoke":"https://www.reddit.com/api/v1/revoke_token";const r=await fetch(url,{method:"POST",headers:{authorization:basicAuth(clientId,secret),"content-type":"application/x-www-form-urlencoded","user-agent":redditUA(env)},body:new URLSearchParams({token,token_type_hint:parsed?.refresh_token?"refresh_token":"access_token"})});if(r.ok)external="confirmed";}}
+   if(secret&&clientId&&row.token_ciphertext){const parsed=JSON.parse(await decryptToken(secret,String(row.token_ciphertext)));const token=String(parsed?.refresh_token||parsed?.access_token||"");if(token){const url=provider==="x"?"https://api.twitter.com/2/oauth2/revoke":"https://www.reddit.com/api/v1/revoke_token";const r=await fetchWithTimeout(url,{method:"POST",headers:{authorization:basicAuth(clientId,secret),"content-type":"application/x-www-form-urlencoded","user-agent":redditUA(env)},body:new URLSearchParams({token,token_type_hint:parsed?.refresh_token?"refresh_token":"access_token"})});if(r.ok)external="confirmed";}}
   }catch{}
   await env.DB.prepare("UPDATE social_connections SET status='revoked',token_ciphertext=NULL WHERE id=? AND user_id=? AND provider=?").bind(cid,user.id,provider).run();
   return json({ok:true,external_revocation:external},200,allowed);
@@ -1289,7 +1384,7 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   const ref=String(body?.ref||"").replace(/[^A-Za-z0-9_-]/g,"").slice(0,32);
   const form=new URLSearchParams({mode:"subscription","line_items[0][price]":env.STRIPE_PRICE_ID,"line_items[0][quantity]":"1","subscription_data[trial_period_days]":"3","automatic_tax[enabled]":"true","allow_promotion_codes":"true","subscription_data[metadata][user_id]":user.id,"client_reference_id":user.id,"success_url":env.STRIPE_SUCCESS_URL||env.APP_ORIGIN+"/app?billing=success","cancel_url":env.STRIPE_CANCEL_URL||env.APP_ORIGIN+"/app?billing=cancel","customer_email":user.email});
   if(ref){form.set("metadata[ref]",ref);form.set("subscription_data[metadata][ref]",ref);}
-  const res=await fetch("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
+  const res=await fetchWithTimeout("https://api.stripe.com/v1/checkout/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
   const data:any=await res.json();if(!res.ok)return json({error:"checkout_unavailable",detail:data.error?.message||"Stripe rejected checkout"},502,allowed);
   return json({url:data.url},200,allowed);
  }
@@ -1298,9 +1393,22 @@ export default {async fetch(req:Request,env:Env):Promise<Response>{
   if(!env.STRIPE_SECRET_KEY)return json({error:"billing_not_configured"},503,allowed);
   const sub=await env.DB.prepare("SELECT stripe_customer_id FROM subscriptions WHERE user_id=?").bind(user.id).first<any>();if(!sub?.stripe_customer_id)return json({error:"no_billing_customer"},404,allowed);
   const form=new URLSearchParams({customer:sub.stripe_customer_id,return_url:env.APP_ORIGIN+"/app?view=billing"});
-  const res=await fetch("https://api.stripe.com/v1/billing_portal/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
+  const res=await fetchWithTimeout("https://api.stripe.com/v1/billing_portal/sessions",{method:"POST",headers:{authorization:"Bearer "+env.STRIPE_SECRET_KEY,"content-type":"application/x-www-form-urlencoded"},body:form});
   const data:any=await res.json();if(!res.ok)return json({error:"portal_unavailable"},502,allowed);return json({url:data.url},200,allowed);
  }
  if(u.pathname.startsWith("/api/"))return json({error:"not_found"},404,allowed);
  return json({error:"not_found"},404,allowed);
+}
+export default {async fetch(req:Request,env:Env):Promise<Response>{
+ const requestId=crypto.randomUUID();
+ try{
+  const res=await handleRequest(req,env);
+  const headers=new Headers(res.headers);headers.set("x-request-id",requestId);
+  return new Response(res.body,{status:res.status,statusText:res.statusText,headers});
+ }catch(e){
+  // Never leak internals: log server-side with the request id, return a
+  // generic 500 the client can quote back to us.
+  console.error("unhandled_error",requestId,req.method,new URL(req.url).pathname,e instanceof Error?e.message:String(e));
+  return json({error:"internal_error",message:"Something went wrong on our side. Please try again.",request_id:requestId},500,"",{"x-request-id":requestId});
+ }
 }};

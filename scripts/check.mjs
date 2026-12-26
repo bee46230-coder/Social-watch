@@ -176,5 +176,11 @@ for (const needle of ["reverse_search_click","google-lens","bing-visual","yandex
 }
 if (!readFileSync(join(root,"public","privacy.html"),"utf8").includes("TinEye")) fail("privacy.html missing TinEye reverse-search disclosure");
 ok("reverse image search local preview, consent, engines, disclosure present");
+// 10. API health schema v2: component status, latency, honest provider
+//     states, timeouts, request ids; v1 flat fields must stay.
+for (const needle of ["HEALTH_SCHEMA","healthResponse","provider_pending","development_only","latency_ms","response_time_ms","fetchWithTimeout","AbortSignal.timeout","x-request-id","method_not_allowed","meta_configured","reddit_configured","pipedream_environment"]) {
+  if (!workerText.includes(needle)) fail(`worker health missing ${needle}`);
+}
+ok("API health v2 components, latency, honest provider states present");
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log("\nAll checks passed.");
